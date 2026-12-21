@@ -1,9 +1,10 @@
 "use client";
 
 import { CountUp } from "@/components/CountUp";
-import { formatNumber } from "@/lib/format";
 import type { SlideId, WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
+import { monthlyTotals, weeklyTotals } from "@/lib/wrap/series";
+import { formatNumber, monthName } from "@/lib/format";
 
 function Kicker({ children }: { children: React.ReactNode }) {
   return (
@@ -104,7 +105,7 @@ function OpeningSlide({ data }: { data: WrapData }) {
           alt=""
           className="h-24 w-24 border-2 border-acid object-cover sm:h-28 sm:w-28"
         />
-        <h2 className="mt-6 font-display text-5xl font-extrabold leading-[0.9] tracking-[-0.05em] sm:text-6xl">
+        <h2 className="text-balance mt-6 font-display text-[clamp(2.25rem,10vw,3.75rem)] font-extrabold leading-[0.95] tracking-[-0.05em]">
           {data.profile.name || data.profile.login}
         </h2>
         <p className="mt-3 font-mono text-lg text-acid">@{data.profile.login}</p>
@@ -121,20 +122,72 @@ function OpeningSlide({ data }: { data: WrapData }) {
   );
 }
 
+function Callout({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="border-l border-current/30 pl-3 first:border-l-0 first:pl-0">
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] opacity-70">{label}</p>
+      <p className="mt-1 font-display text-base font-bold leading-7 sm:text-2xl">{value}</p>
+      <p className="font-mono text-[10px] leading-4 opacity-70">{note}</p>
+    </div>
+  );
+}
+
 function ActivitySlide({ data }: { data: WrapData }) {
   const total = data.contributions.total ?? 0;
+  const rhythm = data.rhythm;
+  const weeks = weeklyTotals(data.contributions.days);
+  const weekPeak = Math.max(...weeks, 0);
   return (
-    <div className="flex h-full flex-col justify-between">
+    <div className="flex h-full flex-col gap-5">
       <Kicker>Total activity</Kicker>
-      <div>
+      <div className="pt-2">
         <p className="font-serif text-2xl italic">You showed up</p>
         <CountUp
           value={total}
           className="mt-2 block max-w-full overflow-visible font-display text-[clamp(4.2rem,16vw,8.5rem)] font-extrabold leading-[0.82] tracking-[-0.07em]"
         />
-        <p className="mt-3 font-display text-2xl font-semibold">
+        <p className="mt-3 text-balance font-display text-2xl font-semibold">
           contributions in {data.year}
         </p>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
+        {weekPeak > 0 ? (
+          <figure>
+            <div aria-hidden className="flex h-16 items-end gap-px border-b-2 border-current sm:h-24">
+              {weeks.map((count, week) => (
+                <div
+                  key={week}
+                  className="flex-1 bg-current"
+                  style={{ height: `${(count / weekPeak) * 100}%` }}
+                />
+              ))}
+            </div>
+            <figcaption className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] opacity-70">
+              Week by week
+            </figcaption>
+          </figure>
+        ) : null}
+        {rhythm && rhythm.activeDays > 0 && total > 0 ? (
+          <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-3 border-y border-current/30 py-3">
+            <Callout
+              label="Daily average"
+              value={(total / rhythm.totalDays).toFixed(1)}
+              note={`over ${rhythm.totalDays} days`}
+            />
+            <Callout
+              label="Active days"
+              value={formatNumber(rhythm.activeDays)}
+              note={`of ${rhythm.totalDays}`}
+            />
+            {rhythm.mostProductiveMonth ? (
+              <Callout
+                label="Peak month"
+                value={rhythm.mostProductiveMonth.name}
+                note={`${formatNumber(rhythm.mostProductiveMonth.count)} contributions`}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Metric label="Commits" value={data.contributions.commits} />
@@ -156,7 +209,7 @@ function RhythmSlide({ data }: { data: WrapData }) {
         <p className="font-display text-[clamp(5rem,18vw,9.5rem)] font-extrabold leading-[0.8] tracking-[-0.07em]">
           {rhythm.longestStreak}
         </p>
-        <p className="font-display text-2xl font-semibold">days in a row</p>
+        <p className="mt-3 font-display text-2xl font-semibold">days in a row</p>
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Metric label="Active days" value={rhythm.activeDays} />
@@ -182,57 +235,51 @@ function RhythmSlide({ data }: { data: WrapData }) {
   );
 }
 
-function CadenceGraphic({
-  days,
-}: {
-  days: WrapData["contributions"]["days"];
-  max: number;
-}) {
-  const months = Array.from({ length: 12 }, (_, month) => {
-    const count = days
-      .filter((day) => Number(day.date.slice(5, 7)) === month + 1)
-      .reduce((sum, day) => sum + day.count, 0);
-    return { month, count, label: ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"][month] };
-  });
-  const peak = Math.max(...months.map((item) => item.count), 1);
-
+function CadenceSlide({ data }: { data: WrapData }) {
+  const months = monthlyTotals(data.contributions.days);
+  const peak = Math.max(...months, 1);
+  const sum = months.reduce((total, count) => total + count, 0);
+  const peakIndex = months.indexOf(peak);
+  const busiest = data.rhythm?.busiestDay;
   return (
-    <div className="mt-8 flex flex-1 flex-col justify-end">
-      <div className="flex h-[42%] items-end gap-1.5 sm:gap-2">
-        {months.map((item) => (
-          <div key={item.month} className="flex h-full flex-1 flex-col justify-end">
-            <div
-              className="w-full bg-bone"
-              style={{
-                height: `${Math.max(item.count ? 8 : 2, (item.count / peak) * 100)}%`,
-                opacity: item.count ? 0.35 + (item.count / peak) * 0.65 : 0.15,
-              }}
-              title={`${item.label}: ${item.count}`}
-            />
+    <div className="flex h-full flex-col">
+      <Kicker>Contribution cadence</Kicker>
+      <h2 className="mt-4 font-display text-[clamp(2.25rem,10vw,3rem)] font-extrabold leading-none tracking-[-0.04em]">
+        The shape
+        <span className="block font-serif font-normal italic">of your year.</span>
+      </h2>
+      {peakIndex >= 0 ? (
+        <div className="mt-6 flex items-end justify-between gap-4 border-y border-bone/35 py-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/75">Peak month</p>
+            <p className="font-display text-3xl font-bold text-acid">{monthName(peakIndex)}</p>
+          </div>
+          <p className="text-right font-mono text-xs leading-5 text-bone/85">
+            {formatNumber(peak)} contributions
+            <br />
+            {Math.round((peak / sum) * 100)}% of the calendar
+          </p>
+        </div>
+      ) : null}
+      <div className="mt-6 flex min-h-0 flex-1 items-stretch gap-1.5 sm:gap-2">
+        {months.map((count, month) => (
+          <div key={month} className="flex flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col justify-end border-b border-bone/40">
+              <div
+                className={month === peakIndex ? "w-full bg-acid" : "w-full bg-bone/80"}
+                style={{ height: `${(count / peak) * 100}%` }}
+                title={`${monthName(month)}: ${count}`}
+              />
+            </div>
             <span className="mt-2 text-center font-mono text-[10px] text-bone/70">
-              {item.label}
+              {monthName(month).charAt(0)}
             </span>
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function CadenceSlide({ data }: { data: WrapData }) {
-  const days = data.contributions.days;
-  const max = Math.max(...days.map((day) => day.count), 1);
-  return (
-    <div className="flex h-full flex-col">
-      <Kicker>Contribution cadence</Kicker>
-      <h2 className="mt-4 font-display text-4xl font-extrabold leading-none tracking-[-0.04em] sm:text-5xl">
-        The shape of
-        <span className="block font-serif italic font-normal">your year.</span>
-      </h2>
-      <CadenceGraphic days={days} max={max} />
       <p className="mt-6 font-mono text-[11px] uppercase leading-5 tracking-[0.14em] text-bone/80">
-        {data.rhythm?.busiestDay
-          ? `Loudest day · ${data.rhythm.busiestDay.date} · ${data.rhythm.busiestDay.count} contributions`
+        {busiest
+          ? `Loudest day · ${busiest.date} · ${busiest.count} contributions`
           : "Daily counts from the GitHub contribution calendar"}
       </p>
     </div>
@@ -244,7 +291,7 @@ function LanguagesSlide({ data }: { data: WrapData }) {
   return (
     <div className="flex h-full flex-col">
       <Kicker>Language palette</Kicker>
-      <h2 className="mt-4 font-display text-5xl font-extrabold leading-[0.9] tracking-[-0.05em]">
+      <h2 className="text-balance mt-4 font-display text-5xl font-extrabold leading-[0.9] tracking-[-0.05em]">
         {top?.name}
         <span className="mt-2 block font-serif text-3xl italic font-normal">
           led the year.
@@ -294,7 +341,7 @@ function ShippedSlide({ data }: { data: WrapData }) {
               }`
             : "Highest-impact repositories"}
         </p>
-        <h2 className="mt-3 break-words font-display text-4xl font-extrabold leading-[0.95] tracking-[-0.04em] sm:text-5xl">
+        <h2 className="text-balance mt-3 break-words font-display text-4xl font-extrabold leading-[0.95] tracking-[-0.04em] sm:text-5xl">
           {featured?.name}
         </h2>
         {featured?.description ? (
@@ -359,7 +406,7 @@ function ArchetypeSlide({ data }: { data: WrapData }) {
     <div className="flex h-full flex-col justify-between">
       <Kicker>Developer archetype</Kicker>
       <div>
-        <h2 className="font-display text-5xl font-extrabold leading-[0.88] tracking-[-0.05em] sm:text-6xl">
+        <h2 className="text-balance font-display text-5xl font-extrabold leading-[0.88] tracking-[-0.05em] sm:text-6xl">
           {data.archetype.title}
         </h2>
         <p className="mt-5 max-w-md font-serif text-2xl italic leading-snug text-bone">
@@ -389,7 +436,7 @@ function AchievementsSlide({ data }: { data: WrapData }) {
   return (
     <div className="flex h-full flex-col">
       <Kicker>{data.year} achievements</Kicker>
-      <h2 className="mt-4 font-display text-4xl font-extrabold tracking-[-0.04em]">
+      <h2 className="text-balance mt-4 font-display text-4xl font-extrabold tracking-[-0.04em]">
         Earned, not invented.
       </h2>
       <div className="mt-8 grid flex-1 grid-cols-1 content-start gap-3 sm:grid-cols-2">
@@ -412,7 +459,7 @@ function EmptySlide({ data }: { data: WrapData }) {
     <div className="flex h-full flex-col justify-between">
       <Kicker>{data.year} was quiet</Kicker>
       <div>
-        <h2 className="font-display text-5xl font-extrabold leading-[0.9] tracking-[-0.05em]">
+        <h2 className="text-balance font-display text-5xl font-extrabold leading-[0.9] tracking-[-0.05em]">
           No public
           <span className="block text-acid">trail yet.</span>
         </h2>

@@ -55,7 +55,7 @@ export function Landing() {
         <div className="absolute bottom-[-2%] right-[18%] h-10 w-[28%] bg-cobalt" />
       </div>
 
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-5 py-6 sm:px-8 lg:px-12">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-6 py-6 sm:px-8 lg:px-12">
         <header className="flex items-center justify-between gap-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-acid">
             GitWrap / {yearLabel}
@@ -87,7 +87,7 @@ export function Landing() {
             <p className="font-serif text-2xl italic text-paper sm:text-3xl">
               The year, wrapped in ink.
             </p>
-            <h1 className="relative z-10 mt-3 font-display text-[18vw] font-extrabold leading-[0.82] tracking-[-0.06em] text-bone sm:text-[120px] lg:text-[148px]">
+            <h1 className="relative z-10 mt-3 font-display text-[clamp(3.25rem,15.5vw,7.5rem)] font-extrabold leading-[0.82] tracking-[-0.06em] text-bone lg:text-[clamp(6rem,9.4vw,8.5rem)]">
               GIT
               <span className="relative block text-acid">
                 WRAP

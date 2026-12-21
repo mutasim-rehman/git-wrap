@@ -1,14 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
-import { formatNumber } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import {
   SHARE_SIZES,
   ShareCard,
   type ShareFormat,
 } from "@/components/share/ShareCards";
+
+const DOWNLOADS: { format: ShareFormat; label: string; ratio: string }[] = [
+  { format: "square", label: "Square", ratio: "1:1" },
+  { format: "story", label: "Story", ratio: "9:16" },
+  { format: "landscape", label: "Landscape", ratio: "1.91:1" },
+];
 
 export function Finale({
   data,
@@ -27,11 +32,6 @@ export function Finale({
     story: storyRef,
     landscape: landscapeRef,
   };
-
-  const shareUrl = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    return window.location.href;
-  }, []);
 
   async function download(format: ShareFormat) {
     const node = refs[format].current;
@@ -73,59 +73,39 @@ export function Finale({
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto no-scrollbar">
-      <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-acid">
-        Shareable summary
-      </p>
-      <div className="mt-4 flex items-center gap-4">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={data.profile.avatarUrl}
-          alt=""
-          className="h-14 w-14 border-2 border-acid object-cover"
-        />
-        <div>
-          <h2 className="font-display text-3xl font-extrabold leading-none">
-            {data.profile.name || data.profile.login}
-          </h2>
-          <p className="mt-1 font-mono text-sm text-acid">
-            @{data.profile.login} · {data.year}
-          </p>
-        </div>
+    <div className="flex h-full flex-col gap-3 overflow-y-auto no-scrollbar">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-acid">
+          Shareable summary
+        </p>
+        <button
+          type="button"
+          onClick={onReplay}
+          className="font-mono text-[11px] uppercase tracking-[0.18em] text-bone/70"
+        >
+          Replay story
+        </button>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <SummaryStat
-          label="Contributions"
-          value={
-            data.contributions.total == null
-              ? "—"
-              : formatNumber(data.contributions.total)
-          }
-        />
-        {data.rhythm?.longestStreak ? (
-          <SummaryStat label="Longest streak" value={`${data.rhythm.longestStreak}d`} />
-        ) : null}
-        {data.languages[0] ? (
-          <SummaryStat label="Top language" value={data.languages[0].name} />
-        ) : null}
-        <SummaryStat label="Archetype" value={data.archetype.title} />
-      </div>
+      <PosterPreview data={data} />
 
-      <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {(["square", "story", "landscape"] as ShareFormat[]).map((format) => (
+      <div className="grid grid-cols-3 gap-2">
+        {DOWNLOADS.map(({ format, label, ratio }) => (
           <button
             key={format}
             type="button"
             onClick={() => download(format)}
-            className="border border-bone/20 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-bone"
+            disabled={busy !== null}
+            aria-label={`Download ${label} ${ratio} PNG`}
+            className="border border-bone/25 px-1 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-bone hover:border-acid"
           >
-            {busy === format ? "Rendering…" : `PNG ${format}`}
+            <span className="block">{busy === format ? "Rendering…" : `↓ ${label}`}</span>
+            <span className="block text-bone/55">{ratio}</span>
           </button>
         ))}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={copyLink}
@@ -136,30 +116,21 @@ export function Finale({
         <button
           type="button"
           onClick={nativeShare}
-          className="border border-bone/20 px-3 py-2 font-display text-sm font-bold"
+          className="border border-bone/25 px-3 py-2 font-display text-sm font-bold"
         >
           Share
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={onReplay}
-        className="mt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-bone/60"
-      >
-        Replay story
-      </button>
-
-      <p className="mt-4 font-mono text-[10px] leading-5 text-bone/45">
+      <p className="text-center font-mono text-[10px] leading-4 text-bone/50">
         {data.dataMode === "public"
           ? "Public GitHub data only."
           : data.includesPrivate
             ? "Includes private contribution counts from your signed-in account."
-            : "Authenticated GitHub API."}{" "}
-        {shareUrl ? "" : ""}
+            : "Authenticated GitHub API."}
       </p>
 
-      <div className="pointer-events-none fixed left-[-10000px] top-0">
+      <div className="pointer-events-none fixed left-[-10000px] top-0" aria-hidden>
         <div ref={squareRef}>
           <ShareCard data={data} format="square" />
         </div>
@@ -174,13 +145,39 @@ export function Finale({
   );
 }
 
-function SummaryStat({ label, value }: { label: string; value: string }) {
+/** Scales the real export card into the free space, using the tall layout on tall screens. */
+function PosterPreview({ data }: { data: WrapData }) {
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const node = areaRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setArea({ width, height });
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const format: ShareFormat = area.height > area.width * 1.35 ? "story" : "square";
+  const size = SHARE_SIZES[format];
+  const scale = Math.min(area.width / size.width, area.height / size.height);
+
   return (
-    <div className="border-t border-bone/20 pt-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">
-        {label}
-      </p>
-      <p className="mt-1 font-display text-xl font-bold">{value}</p>
+    <div ref={areaRef} className="flex min-h-[280px] flex-1 items-center justify-center">
+      {scale > 0 ? (
+        <div
+          data-testid="poster-preview"
+          className="overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+          style={{ width: size.width * scale, height: size.height * scale }}
+        >
+          <div style={{ width: size.width, transform: `scale(${scale})`, transformOrigin: "top left" }}>
+            <ShareCard data={data} format={format} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

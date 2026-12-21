@@ -31,7 +31,7 @@ export function WrapExperience({
     fetch(`/api/wrap?username=${encodeURIComponent(username)}&year=${year}`)
       .then(async (response) => {
         const json = await response.json();
-        if (!response.ok) {
+        if (!response.ok || "code" in json) {
           throw json as WrapError;
         }
         return json as WrapData;
@@ -145,7 +145,7 @@ export function WrapExperience({
         </div>
 
         <div className="relative min-h-0 flex-1 px-5 pb-6">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={current}
               className="h-full"

@@ -66,7 +66,7 @@ Public mode does **not** invent commit totals. Commit counts appear only when Gr
 - HTTP `Cache-Control: public, s-maxage=300, stale-while-revalidate=3600` for unsigned wraps
 - Signed-in wraps are `private, no-store`
 - GitHub 403/429 responses become a friendly rate-limit screen with the reset time
-- Unknown users return 404
+- Unknown users get a `not_found` body (HTTP 200, so the browser console stays clean)
 - Search and repository pagination are capped so a single wrap cannot exhaust the quota
 
 Unauthenticated GitHub REST is limited to about 60 requests/hour per IP. Set `GITHUB_TOKEN` before sharing the app widely.

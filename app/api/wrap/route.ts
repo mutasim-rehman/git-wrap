@@ -43,7 +43,8 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const mapped = wrapErrorFromUnknown(error);
     return Response.json(mapped.body, {
-      status: mapped.status,
+      // The UI renders "not found" itself; a 4xx here would make the browser log a console error.
+      status: mapped.body.code === "not_found" ? 200 : mapped.status,
       headers: {
         "Cache-Control": "no-store",
       },

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { oauthConfigured } from "@/lib/auth/config";
+import { safeReturnPath, STATE_COOKIE } from "@/lib/auth/returnTo";
 import {
   createSessionValue,
   SESSION_COOKIE,
@@ -16,15 +17,22 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const stateRaw = request.nextUrl.searchParams.get("state");
   let returnTo = "/";
+  let nonce: string | undefined;
   try {
     if (stateRaw) {
       const parsed = JSON.parse(Buffer.from(stateRaw, "base64url").toString("utf8")) as {
         returnTo?: string;
+        nonce?: string;
       };
-      if (parsed.returnTo?.startsWith("/")) returnTo = parsed.returnTo;
+      returnTo = safeReturnPath(parsed.returnTo);
+      nonce = parsed.nonce;
     }
   } catch {
     returnTo = "/";
+  }
+
+  if (!nonce || nonce !== request.cookies.get(STATE_COOKIE)?.value) {
+    return Response.redirect(new URL("/?auth=failed", origin));
   }
 
   if (!code) {
@@ -60,7 +68,14 @@ export async function GET(request: NextRequest) {
     return Response.redirect(new URL("/?auth=failed", origin));
   }
 
-  const response = Response.redirect(new URL(returnTo, origin));
+  const response = new Response(null, {
+    status: 302,
+    headers: { Location: new URL(returnTo, origin).toString() },
+  });
+  response.headers.append(
+    "Set-Cookie",
+    `${STATE_COOKIE}=; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=0`,
+  );
   response.headers.append(
     "Set-Cookie",
     `${SESSION_COOKIE}=${session}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sessionCookieOptions().maxAge}${
