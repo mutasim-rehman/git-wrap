@@ -7,9 +7,11 @@ No sign-in is required for public data. Optional GitHub OAuth can include privat
 ## Product
 
 - Enter a username on the landing page and unwrap 2026, 2025, or 2024.
-- The story player supports tap left/right, swipe, arrow keys, Space to pause, jump-to-summary, and replay.
+- The story player is a **full-bleed editorial composition** on desktop and an edge-to-edge vertical story on mobile. Tap left/right, swipe, arrow keys, Space to pause, Prev/Next, jump-to-summary, and replay.
+- Every intelligence slide answers three questions: **what we discovered** (oversized hero metric), **why it matters** against that developer's own baseline, and **what evidence supports it** (interactive viz + expandable calculation drawer).
 - Slides skip themselves when a profile has no verified data for that chapter. Empty years get a dedicated quiet-year wrap instead of blank charts.
-- The finale can download:
+- Archetypes get distinct layout geometry, accent colors, and procedural fingerprint motifs so two developers do not share one template.
+- The finale downloads a **discovery-led poster** (hero insight + generative fingerprint art + verified metrics):
   - **1080×1080** square for Instagram / X
   - **1080×1920** story for Instagram Stories
   - **1200×630** landscape for LinkedIn / X
@@ -57,7 +59,15 @@ The analytical modules live in `lib/intelligence/`. Each reported insight carrie
 - Bot repository owners and authors are filtered from collaboration data.
 - Current star totals are labeled as current, not as stars earned in the year.
 
-"How this was calculated" on an insight slide shows the method, sample size, coverage, and confidence.
+"How this was calculated" on an insight slide shows the method, sample size, coverage, confidence, and — when present — before/after means, p-value, and effect size.
+
+### Visual storytelling
+
+- **Contribution Landscape** — animated weekly ribbon with before/after regime bands and week scrub when a gated pace shift exists.
+- **Generative fingerprint** — deterministic geometric emblem from the eight axes and archetype motif, with human-readable trait bars (never cryptic abbreviations).
+- **Project DNA timeline** — labeled lifespan bands for launches, maintained repos, and verified revivals; nascent launches stay right-censored.
+- **Collaboration network** — labeled owners and repositories with weighted edges when ≥ 3 external repos remain after bot filtering.
+- **Share posters** lead with the top discovery and the fingerprint emblem rather than a generic stat grid.
 
 GitHub contribution counts are not hours worked, productivity, intelligence, or code quality.
 
@@ -185,6 +195,7 @@ The app is designed to run with zero environment variables, using public GitHub 
 - Year-over-year comparison is skipped when the prior calendar cannot be loaded, including when GitHub rate-limits that extra request.
 - Commit-by-repository data covers at most 25 repositories, and truncated repository lists affect project, language, and new-repository figures. Revival cannot be proven from `pushedAt` alone.
 - Collaborators are grouped by repository owner. Individual co-authors and reviewers are not identified.
-- The evolution view shows quarterly bars. It does not yet draw a prior-year ghost curve or an inflection marker.
+- The evolution slide shows quarterly bars plus the gated pace-shift story when one exists. A prior-year ghost curve on the landscape is not drawn yet.
 - A token wrap makes no Search requests. A public wrap makes at most two. Core REST is still about 60 requests/hour per IP without a token.
 - Private contributions appear only for a signed-in user wrapping their own username. Other wraps describe public activity.
+- Share PNG export needs the browser to fetch GitHub avatars into canvas; the Content-Security-Policy `connect-src` allowlist includes `avatars.githubusercontent.com` for that path.

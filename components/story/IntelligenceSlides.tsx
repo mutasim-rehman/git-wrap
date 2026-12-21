@@ -1,421 +1,388 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import type { SlideId, WrapData } from "@/lib/types";
 import type { FingerprintAxis } from "@/lib/intelligence/types";
 import { FINGERPRINT_AXES, FINGERPRINT_GUIDE } from "@/lib/intelligence/fingerprint";
+import { themeFromInsight, archetypeVisual } from "@/lib/visual/archetypeTheme";
+import { ContributionLandscape } from "@/components/viz/ContributionLandscape";
+import { ProjectTimeline } from "@/components/viz/ProjectTimeline";
+import { CollabNetwork } from "@/components/viz/CollabNetwork";
+import { FingerprintArt } from "@/components/viz/FingerprintArt";
 import { Evidence } from "./Evidence";
+import {
+  DiscoveryHeadline,
+  HeroStat,
+  StoryFrame,
+} from "./StoryFrame";
 
-const AXES: FingerprintAxis[] = FINGERPRINT_AXES;
+export { FingerprintArt as FingerprintGlyph };
 
-function Kicker({ children }: { children: React.ReactNode }) {
+function traitBars(axes: Record<FingerprintAxis, number>, accent: string) {
   return (
-    <p className="font-mono text-[11px] uppercase tracking-[0.28em] opacity-70">{children}</p>
-  );
-}
-
-export function FingerprintGlyph({
-  axes,
-  size = 280,
-  stroke = "currentColor",
-  fill = "rgba(214,255,63,0.35)",
-}: {
-  axes: Record<FingerprintAxis, number>;
-  size?: number;
-  stroke?: string;
-  fill?: string;
-}) {
-  const cx = size / 2;
-  const cy = size / 2;
-  const radius = size * 0.3;
-  const points = AXES.map((axis, index) => {
-    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / AXES.length;
-    const r = radius * (axes[axis] / 100);
-    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r] as const;
-  });
-  const rings = [0.33, 0.66, 1];
-  return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      className="h-full w-full"
-      role="img"
-      aria-label={`Developer fingerprint: ${AXES.map((axis) => `${FINGERPRINT_GUIDE[axis].label} ${axes[axis]}`).join(", ")}`}
-    >
-      {rings.map((ring) => (
-        <polygon
-          key={ring}
-          fill="none"
-          stroke={stroke}
-          strokeOpacity={0.25}
-          points={AXES.map((_, index) => {
-            const angle = -Math.PI / 2 + (index * 2 * Math.PI) / AXES.length;
-            return `${cx + Math.cos(angle) * radius * ring},${cy + Math.sin(angle) * radius * ring}`;
-          }).join(" ")}
-        />
-      ))}
-      {AXES.map((axis, index) => {
-        const angle = -Math.PI / 2 + (index * 2 * Math.PI) / AXES.length;
-        const x = cx + Math.cos(angle) * radius;
-        const y = cy + Math.sin(angle) * radius;
+    <ul className="mt-4 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:gap-2.5">
+      {FINGERPRINT_AXES.map((axis) => {
+        const value = axes[axis];
+        const guide = FINGERPRINT_GUIDE[axis];
         return (
-          <line
-            key={axis}
-            x1={cx}
-            y1={cy}
-            x2={x}
-            y2={y}
-            stroke={stroke}
-            strokeOpacity={0.2}
-          >
-            <title>{`${FINGERPRINT_GUIDE[axis].label}: ${axes[axis]}. ${FINGERPRINT_GUIDE[axis].tooltip}`}</title>
-          </line>
+          <li key={axis} title={guide.tooltip} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] opacity-75 sm:text-xs">
+                {guide.label}
+              </span>
+              <span className="font-display text-lg font-bold sm:text-xl">{value}</span>
+            </div>
+            <div className="mt-1 h-1.5 bg-current/15">
+              <div
+                className="h-full transition-[width] duration-700"
+                style={{ width: `${value}%`, background: accent }}
+              />
+            </div>
+          </li>
         );
       })}
-      <polygon
-        points={points.map(([x, y]) => `${x},${y}`).join(" ")}
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={2}
-      />
-    </svg>
-  );
-}
-
-function Waveform({ data }: { data: WrapData }) {
-  const weeks = data.intelligence.rhythm.weeks;
-  const anomalies = new Set(
-    data.intelligence.rhythm.anomalies.filter((item) => item.kind === "week").map((item) => item.date),
-  );
-  const change = data.intelligence.evolution.changePoint;
-  const [active, setActive] = useState<number | null>(null);
-  const peak = Math.max(...weeks.map((week) => week.count), 1);
-  const width = 640;
-  const height = 220;
-  const path = weeks
-    .map((week, index) => {
-      const x = weeks.length === 1 ? 0 : (index / (weeks.length - 1)) * width;
-      const y = height - (week.count / peak) * (height - 16) - 8;
-      return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-
-  return (
-    <div className="relative z-20">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-64 w-full sm:h-80" role="img" aria-label="Weekly contribution waveform">
-        <path d={path} fill="none" stroke="currentColor" strokeWidth={2.5} />
-        {weeks.map((week, index) => {
-          const x = weeks.length === 1 ? 0 : (index / (weeks.length - 1)) * width;
-          const y = height - (week.count / peak) * (height - 16) - 8;
-          const flagged = anomalies.has(week.start);
-          const turning = change?.weekIndex === index;
-          return (
-            <circle
-              key={week.start}
-              cx={x}
-              cy={y}
-              r={flagged || turning || active === index ? 5 : 2.5}
-              fill={turning ? "#d6ff3f" : flagged ? "#ff4a2a" : "currentColor"}
-              onPointerEnter={() => setActive(index)}
-              onClick={(event) => {
-                event.stopPropagation();
-                setActive(index);
-              }}
-            />
-          );
-        })}
-      </svg>
-      <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] opacity-80">
-        {active != null && weeks[active]
-          ? `Week of ${weeks[active].start} · ${weeks[active].count} contributions`
-          : "Tap a week. Acid is the pace shift. Vermilion is an outlier."}
-      </p>
-    </div>
-  );
-}
-
-function EvolutionChart({ data }: { data: WrapData }) {
-  const quarters = data.intelligence.evolution.quarters;
-  const peak = Math.max(...quarters.map((quarter) => quarter.contributions), 1);
-  return (
-    <div className="grid grid-cols-4 gap-2">
-      {quarters.map((quarter) => (
-        <div key={quarter.quarter}>
-          <div className="flex h-32 items-end border-b border-current/40">
-            <div
-              className="w-full bg-acid"
-              style={{ height: `${(quarter.contributions / peak) * 100}%` }}
-              title={`Q${quarter.quarter}: ${quarter.contributions}`}
-            />
-          </div>
-          <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.12em]">Q{quarter.quarter}</p>
-          <p className="font-display text-lg font-bold">{quarter.contributions}</p>
-          <p className="font-mono text-[10px] opacity-70">{quarter.reposLaunched} launched</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Galaxy({ data }: { data: WrapData }) {
-  const repos = data.intelligence.projects.galaxy;
-  const [active, setActive] = useState(repos[0]?.fullName ?? null);
-  const maxAge = Math.max(...repos.map((repo) => repo.ageYears), 1);
-  const maxStars = Math.max(...repos.map((repo) => repo.stars), 1);
-  const selected = repos.find((repo) => repo.fullName === active) ?? repos[0];
-  return (
-    <div className="relative z-20">
-      <svg viewBox="0 0 640 280" className="h-64 w-full sm:h-72" role="img" aria-label="Repository map">
-        <line x1="36" y1="240" x2="620" y2="240" stroke="currentColor" strokeOpacity="0.3" />
-        <line x1="36" y1="20" x2="36" y2="240" stroke="currentColor" strokeOpacity="0.3" />
-        {repos.map((repo) => {
-          const x = 48 + (repo.ageYears / maxAge) * 540;
-          const y = 220 - (Math.log10(repo.stars + 1) / Math.log10(maxStars + 1)) * 180;
-          const r = repo.launchedThisYear ? 8 : repo.revived ? 7 : 5;
-          return (
-            <circle
-              key={repo.fullName}
-              cx={x}
-              cy={y}
-              r={r}
-              role="button"
-              tabIndex={0}
-              aria-label={`${repo.fullName}, ${repo.status}`}
-              fill={repo.launchedThisYear ? "#d6ff3f" : repo.revived ? "#ff4a2a" : "currentColor"}
-              onClick={(event) => {
-                event.stopPropagation();
-                setActive(repo.fullName);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setActive(repo.fullName);
-                }
-              }}
-            >
-              <title>{`${repo.fullName}. ${repo.status}`}</title>
-            </circle>
-          );
-        })}
-      </svg>
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] opacity-70">
-        Age left to right · current stars upward · acid launched this year · vermilion revived
-      </p>
-      {selected ? (
-        <p className="mt-2 font-display text-lg font-bold">
-          {selected.name}
-          <span className="ml-2 font-mono text-xs font-normal opacity-70">
-            {selected.ageYears}y · {selected.stars} stars now
-            {selected.language ? ` · ${selected.language}` : ""}
-          </span>
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function Constellation({ data }: { data: WrapData }) {
-  const graph = data.intelligence.collaboration.constellation;
-  const [active, setActive] = useState<string | null>(null);
-  const layout = useMemo(() => {
-    if (!graph) return [];
-    const others = graph.nodes.filter((node) => node.kind !== "self");
-    return graph.nodes.map((node) => {
-      if (node.kind === "self") return { ...node, x: 320, y: 140 };
-      const index = others.findIndex((item) => item.id === node.id);
-      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(others.length, 1);
-      const radius = node.kind === "org" ? 78 : 124;
-      return { ...node, x: 320 + Math.cos(angle) * radius, y: 140 + Math.sin(angle) * radius };
-    });
-  }, [graph]);
-  if (!graph) return null;
-  const byId = new Map(layout.map((node) => [node.id, node]));
-  return (
-    <div className="relative z-20">
-      <svg
-        viewBox="0 0 640 280"
-        className="h-72 w-full"
-        role="img"
-        aria-label={`Collaboration constellation: ${graph.nodes.map((node) => node.label).join(", ")}`}
-      >
-        {graph.edges.map((edge) => {
-          const from = byId.get(edge.from);
-          const to = byId.get(edge.to);
-          if (!from || !to) return null;
-          return (
-            <line
-              key={`${edge.from}-${edge.to}`}
-              x1={from.x}
-              y1={from.y}
-              x2={to.x}
-              y2={to.y}
-              stroke="currentColor"
-              strokeOpacity="0.35"
-            />
-          );
-        })}
-        {layout.map((node) => (
-          <g
-            key={node.id}
-            onClick={(event) => {
-              event.stopPropagation();
-              setActive(node.label);
-            }}
-          >
-            <circle
-              cx={node.x}
-              cy={node.y}
-              r={node.kind === "self" ? 10 : node.kind === "org" ? 7 : 5}
-              fill={node.kind === "self" ? "#d6ff3f" : "currentColor"}
-            />
-          </g>
-        ))}
-      </svg>
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] opacity-80">
-        {active ?? "Tap a node. Lines connect you to owners, then to repositories."}
-      </p>
-    </div>
+    </ul>
   );
 }
 
 export function IntelligenceSlide({ id, data }: { id: SlideId; data: WrapData }) {
   const intel = data.intelligence;
+  const visual = archetypeVisual(data.archetype.id);
+  const insightTheme = themeFromInsight(intel.surprising?.archetypeTheme, data.archetype.id);
+
   if (id === "waveform") {
+    const change = intel.evolution.changePoint;
+    const hero =
+      change?.percentLift != null
+        ? `${change.percentLift > 0 ? "+" : ""}${Math.round(change.percentLift)}%`
+        : intel.rhythm.pattern === "burst" && intel.rhythm.topWeekShare != null
+          ? `${Math.round(intel.rhythm.topWeekShare * 100)}%`
+          : null;
+    const discovery = change
+      ? change.percentLift != null
+        ? `${change.percentLift > 0 ? "+" : ""}${Math.round(change.percentLift)}% weekly pace from the week of ${change.date.slice(5)}.`
+        : `Weekly pace moved from ${change.beforeMean} to ${change.afterMean}.`
+      : intel.rhythm.pattern === "burst"
+        ? "The year arrived in concentrated bursts."
+        : intel.rhythm.pattern === "steady"
+          ? "The weeks held close to one another."
+          : "The shape of the contribution landscape.";
+    const why = change
+      ? `Before the inflection the mean was ${change.beforeMean}/week; after it, ${change.afterMean}/week — measured against your own earlier weeks, not a platform average.`
+      : intel.rhythm.evidence?.interpretation ??
+        "Weekly totals include quiet weeks, so the ribbon shows the real rhythm of the year.";
+
     return (
-      <div className="flex h-full flex-col">
-        <Kicker>Contribution waveform</Kicker>
-        <h2 className="mt-3 text-balance font-display text-[clamp(2rem,8vw,3rem)] font-extrabold leading-none tracking-[-0.04em]">
-          {intel.rhythm.pattern === "burst"
-            ? "The year arrived in bursts."
-            : intel.rhythm.pattern === "steady"
-              ? "The weeks held steady."
-              : "The shape of the weeks."}
-        </h2>
-        <div className="mt-4 min-h-0 flex-1">
-          <Waveform data={data} />
-        </div>
-        <Evidence evidence={intel.rhythm.evidence} />
-      </div>
+      <StoryFrame
+        layout="band-hero"
+        accent={insightTheme.accent}
+        kicker="Contribution landscape"
+        discovery={
+          hero ? (
+            <HeroStat
+              value={hero}
+              unit={
+                change
+                  ? "weekly pace shift"
+                  : "of the year in six peak weeks"
+              }
+            />
+          ) : (
+            <DiscoveryHeadline>{discovery}</DiscoveryHeadline>
+          )
+        }
+        why={<p className="font-serif italic text-[17px] leading-7 sm:text-[18px] lg:text-[19px]">{why}</p>}
+        meta={<Evidence evidence={intel.rhythm.evidence ?? intel.evolution.evidence} />}
+        evidence={<ContributionLandscape data={data} accent={insightTheme.accent} />}
+      />
     );
   }
+
   if (id === "evolution") {
     const point = intel.evolution.changePoint;
+    const hero =
+      point?.percentLift != null
+        ? `${point.percentLift > 0 ? "+" : ""}${Math.round(point.percentLift)}%`
+        : null;
     return (
-      <div className="flex h-full flex-col">
-        <Kicker>Evolution</Kicker>
-        <h2 className="mt-3 text-balance font-display text-[clamp(2rem,8vw,3rem)] font-extrabold leading-none">
-          {point?.percentLift != null
-            ? `${point.percentLift > 0 ? "+" : ""}${Math.round(point.percentLift)}% weekly pace from ${point.date}.`
-            : point
-              ? `Pace shifted the week of ${point.date}.`
-              : "Four quarters, one year."}
-        </h2>
-        {point ? (
-          <p className="mt-3 font-serif text-xl italic">
-            Weekly average moved from {point.beforeMean} to {point.afterMean}.
+      <StoryFrame
+        layout="band-hero"
+        accent={insightTheme.accent}
+        kicker="Evolution"
+        discovery={
+          hero ? (
+            <div>
+              <HeroStat value={hero} unit="weekly pace shift" />
+              <p className="mt-3 font-display text-2xl font-semibold sm:text-3xl">
+                starting {point?.date.slice(5)}
+              </p>
+            </div>
+          ) : (
+            <DiscoveryHeadline>
+              {point
+                ? `Pace shifted the week of ${point.date}.`
+                : "Four quarters, one year."}
+            </DiscoveryHeadline>
+          )
+        }
+        why={
+          <p className="font-serif italic text-[17px] leading-7 sm:text-[18px]">
+            {point
+              ? `Weekly average moved from ${point.beforeMean} to ${point.afterMean}. The shift cleared a rank test and a permutation check — a single noisy spike is not enough.`
+              : intel.yoy.available
+                ? `Year-over-year uses a matched calendar window${intel.yoy.comparison === "aligned-window" ? "" : " (full-year fallback labeled)"}.`
+                : "No week split met the change-point gates."}
           </p>
-        ) : null}
-        <div className="mt-6">
-          <EvolutionChart data={data} />
-        </div>
-        {intel.yoy.available ? (
-          <p className="mt-4 font-mono text-sm leading-6">
-            {intel.yoy.deltas
-              .slice(0, 3)
-              .map((delta) => {
-                const percent = delta.percent == null ? "" : ` (${delta.percent > 0 ? "+" : ""}${Math.round(delta.percent)}%)`;
-                return `${delta.metric}: ${delta.delta > 0 ? "+" : ""}${delta.delta}${percent}`;
-              })
-              .join(" · ")}{" "}
-            {intel.yoy.comparison === "aligned-window"
-              ? `vs the same window of ${intel.yoy.previousYear}`
-              : `vs full-year ${intel.yoy.previousYear} (not a matched window)`}
-          </p>
-        ) : null}
-        <Evidence evidence={intel.evolution.evidence ?? intel.yoy.evidence} />
-      </div>
+        }
+        meta={<Evidence evidence={intel.evolution.evidence ?? intel.yoy.evidence} />}
+        evidence={
+          <div className="flex h-full min-h-0 flex-col gap-4">
+            <div className="grid grid-cols-4 gap-2 sm:gap-3">
+              {intel.evolution.quarters.map((quarter) => {
+                const peak = Math.max(
+                  ...intel.evolution.quarters.map((q) => q.contributions),
+                  1,
+                );
+                return (
+                  <div key={quarter.quarter}>
+                    <div className="flex h-24 items-end border-b border-current/40 sm:h-32 lg:h-40">
+                      <div
+                        className="w-full"
+                        style={{
+                          height: `${(quarter.contributions / peak) * 100}%`,
+                          background: insightTheme.accent,
+                        }}
+                        title={`Q${quarter.quarter}: ${quarter.contributions}`}
+                      />
+                    </div>
+                    <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.12em] sm:text-xs">
+                      Q{quarter.quarter}
+                    </p>
+                    <p className="font-display text-lg font-bold sm:text-xl">{quarter.contributions}</p>
+                    <p className="font-mono text-[10px] opacity-70 sm:text-xs">
+                      {quarter.reposLaunched} launched
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+            {intel.yoy.available ? (
+              <p className="font-mono text-xs leading-5 sm:text-sm sm:leading-6">
+                {intel.yoy.deltas
+                  .slice(0, 3)
+                  .map((delta) => {
+                    const percent =
+                      delta.percent == null
+                        ? ""
+                        : ` (${delta.percent > 0 ? "+" : ""}${Math.round(delta.percent)}%)`;
+                    return `${delta.metric}: ${delta.delta > 0 ? "+" : ""}${delta.delta}${percent}`;
+                  })
+                  .join(" · ")}{" "}
+                {intel.yoy.comparison === "aligned-window"
+                  ? `vs the same window of ${intel.yoy.previousYear}`
+                  : `vs full-year ${intel.yoy.previousYear}`}
+              </p>
+            ) : null}
+          </div>
+        }
+      />
     );
   }
+
   if (id === "galaxy") {
+    const life = intel.projects.lifecycle;
+    const mix = intel.projects.workMix;
+    let heroValue: string | null = null;
+    let heroUnit = "";
+    let discovery =
+      intel.projects.classification === "revisit"
+        ? "Older repositories came back."
+        : intel.projects.classification === "serial-launcher"
+          ? "New repositories kept landing."
+          : intel.projects.classification === "flagship"
+            ? "One repository held the year."
+            : "Where the repositories lived.";
+    if (mix.flagshipShare != null && mix.flagshipShare >= 0.55) {
+      heroValue = `${Math.round(mix.flagshipShare * 100)}%`;
+      heroUnit = "of commits in one repository";
+      discovery = `${heroValue} of counted commits landed in one repository.`;
+    } else if (life.eligibleLaunches + life.rightCensoredLaunches >= 5) {
+      heroValue = String(life.eligibleLaunches + life.rightCensoredLaunches);
+      heroUnit = "new repositories this year";
+    } else if (life.revivals.length >= 2) {
+      heroValue = String(life.revivals.length);
+      heroUnit = "verified revivals";
+    }
+
     return (
-      <div className="flex h-full flex-col">
-        <Kicker>Project DNA</Kicker>
-        <h2 className="mt-3 text-balance font-display text-[clamp(2rem,8vw,3rem)] font-extrabold leading-none">
-          {intel.projects.classification === "revisit"
-            ? "Older repositories came back."
-            : intel.projects.classification === "serial-launcher"
-              ? "New repositories kept landing."
-              : intel.projects.classification === "flagship"
-                ? "One repository held the year."
-                : "Where the repositories sit."}
-        </h2>
-        <div className="mt-4">
-          <Galaxy data={data} />
-        </div>
-        <Evidence evidence={intel.projects.evidence} />
-      </div>
+      <StoryFrame
+        layout={visual.desktopLayout}
+        accent={visual.accent}
+        kicker="Project DNA"
+        discovery={
+          heroValue ? (
+            <HeroStat value={heroValue} unit={heroUnit} />
+          ) : (
+            <DiscoveryHeadline>{discovery}</DiscoveryHeadline>
+          )
+        }
+        why={
+          <p className="font-serif italic text-[17px] leading-7 sm:text-[18px]">
+            {intel.projects.evidence?.interpretation ??
+              "Bands show lifespan across the year. Late launches stay right-censored — never labeled short-lived without enough observation."}
+          </p>
+        }
+        meta={<Evidence evidence={intel.projects.evidence} />}
+        evidence={<ProjectTimeline data={data} />}
+      />
     );
   }
+
   if (id === "constellation") {
+    const count = intel.collaboration.externalRepos.length;
     return (
-      <div className="flex h-full flex-col">
-        <Kicker>Collaboration</Kicker>
-        <h2 className="mt-3 text-balance font-display text-[clamp(2rem,8vw,3rem)] font-extrabold leading-none">
-          Work that left your repositories.
-        </h2>
-        <div className="mt-4">
-          <Constellation data={data} />
-        </div>
-        <Evidence evidence={intel.collaboration.evidence} />
-      </div>
+      <StoryFrame
+        layout="split-right"
+        accent={visual.accent}
+        kicker="Collaboration network"
+        discovery={<HeroStat value={String(count)} unit="external repositories" />}
+        why={
+          <p className="font-serif italic text-[17px] leading-7 sm:text-[18px]">
+            {intel.collaboration.evidence?.interpretation ??
+              "Owners and repositories stay labeled. Bot accounts are filtered before a node appears."}
+          </p>
+        }
+        meta={<Evidence evidence={intel.collaboration.evidence} />}
+        evidence={<CollabNetwork data={data} accent={visual.accent} />}
+      />
     );
   }
+
   if (id === "fingerprint") {
+    const axes = intel.fingerprint.axes;
+    const ranked = FINGERPRINT_AXES.map((axis) => ({ axis, value: axes[axis] })).sort(
+      (a, b) => b.value - a.value,
+    );
+    const top = ranked[0];
     return (
-      <div className="flex h-full flex-col">
-        <Kicker>Developer fingerprint</Kicker>
-        <h2 className="mt-2 text-balance font-display text-[clamp(2rem,8vw,3.2rem)] font-extrabold leading-none">
-          {data.archetype.title}
-        </h2>
-        <p className="mt-2 font-serif text-lg italic">{data.archetype.tagline}</p>
-        <div className="mx-auto mt-2 h-56 w-56 sm:h-64 sm:w-64">
-          <FingerprintGlyph axes={intel.fingerprint.axes} />
-        </div>
-        <ul className="mx-auto mt-3 grid w-full max-w-md grid-cols-2 gap-x-4 gap-y-1">
-          {AXES.map((axis) => (
-            <li key={axis} className="font-mono text-xs leading-5" title={FINGERPRINT_GUIDE[axis].tooltip}>
-              <span className="opacity-70">{FINGERPRINT_GUIDE[axis].label}</span>
-              <span className="ml-2 font-semibold">{intel.fingerprint.axes[axis]}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 font-mono text-xs leading-5 opacity-80">{data.archetype.rationale}</p>
-        <Evidence
-          evidence={{
-            method: "Each axis is scaled from 0 to 100 using only this developer's own counts. No comparison with other GitHub users is used.",
-            sampleSize: intel.rhythm.weeks.length,
-            dataCoverage: intel.rhythm.evidence?.dataCoverage ?? 1,
-            confidence: "medium",
-            observation: Object.entries(intel.fingerprint.axes)
-              .map(([axis, value]) => `${axis} ${value}`)
-              .join(" · "),
-            interpretation: Object.values(intel.fingerprint.evidence).join(" "),
-          }}
-        />
-      </div>
+      <StoryFrame
+        layout={visual.desktopLayout === "band-hero" ? "split-left" : visual.desktopLayout}
+        accent={visual.accent}
+        kicker="Developer fingerprint"
+        discovery={
+          <div>
+            <DiscoveryHeadline>{data.archetype.title}</DiscoveryHeadline>
+            <p className="mt-3 font-serif text-xl italic sm:text-2xl">{data.archetype.tagline}</p>
+            {top ? (
+              <p className="mt-4 font-mono text-sm uppercase tracking-[0.16em] opacity-80">
+                Strongest axis · {FINGERPRINT_GUIDE[top.axis].label} {top.value}
+              </p>
+            ) : null}
+          </div>
+        }
+        why={
+          <div>
+            <p className="font-serif italic text-[17px] leading-7 sm:text-[18px]">
+              {data.archetype.rationale}
+            </p>
+            {traitBars(axes, visual.accent)}
+            <Evidence
+              evidence={{
+                method:
+                  "Each axis is scaled from 0 to 100 using only this developer's own counts. No comparison with other GitHub users is used. The emblem is a deterministic composition of those eight scores and the archetype motif.",
+                sampleSize: intel.rhythm.weeks.length,
+                dataCoverage: intel.rhythm.evidence?.dataCoverage ?? 1,
+                confidence: "medium",
+                observation: Object.entries(axes)
+                  .map(([axis, value]) => `${axis} ${value}`)
+                  .join(" · "),
+                interpretation: Object.values(intel.fingerprint.evidence).join(" "),
+              }}
+            />
+          </div>
+        }
+        evidence={
+          <div className="flex h-full items-center justify-center">
+            <FingerprintArt
+              axes={axes}
+              seed={`${data.profile.login}-${data.year}`}
+              motif={visual.motif}
+              accent={visual.accent}
+              secondary={visual.secondary}
+              archetypeTitle={data.archetype.title}
+              className="h-[min(52vh,420px)] w-[min(52vh,420px)] max-w-full"
+            />
+          </div>
+        }
+      />
     );
   }
+
   const insight = intel.surprising;
+  const hero = insight?.heroMetric;
   return (
-    <div className="flex h-full flex-col justify-between">
-      <Kicker>What stood out</Kicker>
-      <div>
-        <h2 className="text-balance font-display text-[clamp(2rem,8vw,3.2rem)] font-extrabold leading-[0.95]">
-          {insight?.discovery ?? insight?.headline ?? "The verified record is the story."}
-        </h2>
-        <p className="mt-4 max-w-md font-serif text-xl italic">{insight?.whyItMatters ?? insight?.interpretation}</p>
-      </div>
-      <Evidence evidence={insight} />
-    </div>
+    <StoryFrame
+      layout={insightTheme.desktopLayout}
+      accent={insightTheme.accent}
+      kicker="What stood out"
+      discovery={
+        hero ? (
+          <div>
+            <HeroStat value={hero.value} unit={hero.unit} />
+            <p className="mt-4 font-display text-2xl font-semibold leading-snug sm:text-3xl">
+              {insight?.discovery ?? insight?.headline}
+            </p>
+          </div>
+        ) : (
+          <DiscoveryHeadline>
+            {insight?.discovery ?? insight?.headline ?? "The verified record is the story."}
+          </DiscoveryHeadline>
+        )
+      }
+      why={
+        <p className="font-serif italic text-[17px] leading-7 sm:text-[18px] lg:text-[19px]">
+          {insight?.whyItMatters ?? insight?.interpretation ?? "Every claim traces back to counted GitHub activity."}
+        </p>
+      }
+      meta={<Evidence evidence={insight} />}
+      evidence={
+        insight?.evidence ? (
+          <div className="grid gap-4 border border-current/20 p-4 sm:grid-cols-2 lg:p-6">
+            {insight.evidence.before != null ? (
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">Before</p>
+                <p className="mt-1 font-display text-4xl font-bold">{insight.evidence.before}</p>
+              </div>
+            ) : null}
+            {insight.evidence.after != null ? (
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">After</p>
+                <p className="mt-1 font-display text-4xl font-bold" style={{ color: insightTheme.accent }}>
+                  {insight.evidence.after}
+                </p>
+              </div>
+            ) : null}
+            {insight.evidence.pValue != null ? (
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">p-value</p>
+                <p className="mt-1 font-display text-2xl font-bold">{insight.evidence.pValue.toFixed(4)}</p>
+              </div>
+            ) : null}
+            {insight.evidence.effectSize != null ? (
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">
+                  {insight.evidence.effectLabel ?? "Effect"}
+                </p>
+                <p className="mt-1 font-display text-2xl font-bold">{insight.evidence.effectSize}</p>
+              </div>
+            ) : null}
+            <p className="sm:col-span-2 font-mono text-xs leading-5 opacity-80 sm:text-sm">
+              {insight.evidence.summary}
+            </p>
+          </div>
+        ) : (
+          <div className="font-mono text-sm opacity-70">No additional numeric evidence panel.</div>
+        )
+      }
+    />
   );
 }

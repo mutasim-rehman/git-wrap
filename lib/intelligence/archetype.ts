@@ -44,7 +44,9 @@ export function archetypeFromFingerprint(input: {
       id: "burst-sprinter",
       title: "Burst Sprinter",
       tagline: "A few weeks carried the year.",
-      rationale: rhythm.evidence?.observation ?? "Weekly contributions were highly concentrated.",
+      rationale:
+        rhythm.evidence?.observation ??
+        "Most verified work concentrated into a handful of peak weeks rather than a steady cadence.",
       signals: [
         { label: "Top 6 weeks", value: `${Math.round((rhythm.topWeekShare ?? 0) * 100)}%` },
         ...signals,
@@ -57,7 +59,8 @@ export function archetypeFromFingerprint(input: {
       id: "flagship-focuser",
       title: "Flagship Focuser",
       tagline: "One repository held the center of the year.",
-      rationale: projects.evidence?.observation ?? "Commit concentration cleared the flagship threshold.",
+      rationale:
+        "Commit weight cleared the flagship gate — the year orbited a single repository instead of scattering across many.",
       signals,
     };
   }
@@ -67,7 +70,8 @@ export function archetypeFromFingerprint(input: {
       id: "open-source-bridge",
       title: "Open Source Bridge",
       tagline: "The work crossed into other people's repositories.",
-      rationale: fingerprint.evidence.collaboration,
+      rationale:
+        "External repositories, pull requests, and reviews outweigh a solitary personal cadence — the year bridged outward.",
       signals,
     };
   }
@@ -77,7 +81,8 @@ export function archetypeFromFingerprint(input: {
       id: "serial-launcher",
       title: "Serial Launcher",
       tagline: "New repositories kept appearing.",
-      rationale: fingerprint.evidence.exploration,
+      rationale:
+        "Exploration sits high: original repositories and new primary languages kept landing, so the year reads as a launch sequence.",
       signals,
     };
   }
@@ -87,7 +92,8 @@ export function archetypeFromFingerprint(input: {
       id: "revisit-builder",
       title: "Revisit Builder",
       tagline: "Older repositories came back into the year.",
-      rationale: projects.evidence?.observation ?? "Repositories at least two years old were pushed again.",
+      rationale:
+        "Verified dormancy gaps of 180+ days precede pushes this year — older work returned, not merely continued.",
       signals,
     };
   }
@@ -97,7 +103,8 @@ export function archetypeFromFingerprint(input: {
       id: "steady-craft",
       title: "Steady Craft",
       tagline: "The weeks stayed close to one another.",
-      rationale: rhythm.evidence?.observation ?? "Weekly volume was relatively even.",
+      rationale:
+        "Weekly volume stayed relatively even across the observed calendar — a craft year, not a spike year.",
       signals,
     };
   }
@@ -107,7 +114,7 @@ export function archetypeFromFingerprint(input: {
       id: "periodic-builder",
       title: "Periodic Builder",
       tagline: "The year moved in stretches, then pauses.",
-      rationale: rhythm.evidence?.interpretation ?? "Active and quiet stretches alternated.",
+      rationale: "Active stretches and quieter gaps alternate — a pulse, not a flat line or a single burst.",
       signals,
     };
   }
@@ -117,7 +124,8 @@ export function archetypeFromFingerprint(input: {
       id: "late-surge",
       title: "Late Surge",
       tagline: "The second half ran ahead of the first.",
-      rationale: fingerprint.evidence.momentum,
+      rationale:
+        "Second-half daily pace outran the first half, so the year's weight landed late rather than early.",
       signals,
     };
   }
@@ -127,7 +135,8 @@ export function archetypeFromFingerprint(input: {
       id: "wide-palette",
       title: "Wide Palette",
       tagline: "The repository languages were spread out.",
-      rationale: fingerprint.evidence.breadth,
+      rationale:
+        "Language entropy is high — original repositories did not collapse into a single primary language.",
       signals,
     };
   }

@@ -75,7 +75,8 @@ export function SlideView({
   }
 }
 
-export function slideTheme(id: SlideId): string {
+export function slideTheme(id: SlideId, archetypeId?: string): string {
+  // Archetype-tinted intelligence slides stay on ink so widescreen comps read as editorial spreads.
   switch (id) {
     case "opening":
       return "bg-ink text-bone";
@@ -100,43 +101,40 @@ export function slideTheme(id: SlideId): string {
     case "finale":
       return "bg-ink text-bone";
     case "waveform":
-      return "bg-ink text-bone";
     case "evolution":
-      return "bg-cobalt text-bone";
     case "galaxy":
-      return "bg-ink text-bone";
     case "constellation":
-      return "bg-ink text-acid";
     case "fingerprint":
-      return "bg-paper text-ink";
+      return "bg-ink text-bone";
     case "insight":
-      return "bg-vermilion text-bone";
+      return archetypeId === "burst-sprinter" ? "bg-vermilion text-bone" : "bg-ink text-bone";
   }
 }
 
 function OpeningSlide({ data }: { data: WrapData }) {
   return (
-    <div className="flex h-full flex-col justify-between">
-      <Kicker>Your {data.year} on GitHub</Kicker>
+    <div className="flex h-full flex-col justify-between lg:grid lg:grid-cols-[1.1fr_0.9fr] lg:items-end lg:gap-16">
       <div>
+        <Kicker>Your {data.year} on GitHub</Kicker>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={data.profile.avatarUrl}
           alt=""
-          className="h-24 w-24 border-2 border-acid object-cover sm:h-28 sm:w-28"
+          className="mt-6 h-24 w-24 border-2 border-acid object-cover sm:h-28 sm:w-28 lg:h-36 lg:w-36"
         />
-        <h2 className="text-balance mt-6 font-display text-[clamp(2.25rem,10vw,3.75rem)] font-extrabold leading-[0.95] tracking-[-0.05em]">
+        <h2 className="text-balance mt-6 font-display text-[clamp(2.5rem,8vw,5.5rem)] font-extrabold leading-[0.92] tracking-[-0.05em]">
           {data.profile.name || data.profile.login}
         </h2>
-        <p className="mt-3 font-mono text-lg text-acid">@{data.profile.login}</p>
-        <p className="mt-5 max-w-md font-serif text-2xl italic leading-snug text-paper">
+        <p className="mt-3 font-mono text-lg text-acid sm:text-xl">@{data.profile.login}</p>
+        <p className="mt-5 max-w-xl font-serif text-xl italic leading-snug text-paper sm:text-2xl lg:text-3xl">
           {data.profile.bio || data.tenureLabel}
         </p>
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs uppercase tracking-[0.16em] text-bone/70">
+      <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-bone/20 pt-4 font-mono text-xs uppercase tracking-[0.16em] text-bone/70 sm:text-sm lg:mt-0 lg:justify-end lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
         <span>{data.tenureLabel}</span>
         {data.profile.location ? <span>{data.profile.location}</span> : null}
         <span>{formatNumber(data.profile.followers)} followers</span>
+        <span className="text-acid">{data.archetype.title}</span>
       </div>
     </div>
   );
@@ -158,22 +156,28 @@ function ActivitySlide({ data }: { data: WrapData }) {
   const weeks = weeklyTotals(data.contributions.days);
   const weekPeak = Math.max(...weeks, 0);
   return (
-    <div className="flex h-full flex-col gap-5">
-      <Kicker>Total activity</Kicker>
-      <div className="pt-2">
-        <p className="font-serif text-2xl italic">You showed up</p>
+    <div className="flex h-full flex-col gap-5 lg:grid lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
+      <div className="flex flex-col justify-center">
+        <Kicker>Total activity</Kicker>
+        <p className="mt-3 font-serif text-2xl italic sm:text-3xl">You showed up</p>
         <CountUp
           value={total}
-          className="mt-2 block max-w-full overflow-visible font-display text-[clamp(4.2rem,16vw,8.5rem)] font-extrabold leading-[0.82] tracking-[-0.07em]"
+          className="mt-2 block max-w-full overflow-visible font-display text-[clamp(4.2rem,12vw,9rem)] font-extrabold leading-[0.82] tracking-[-0.07em]"
         />
-        <p className="mt-3 text-balance font-display text-2xl font-semibold">
+        <p className="mt-3 text-balance font-display text-2xl font-semibold sm:text-3xl">
           contributions in {data.year}
         </p>
+        <div className="mt-6 grid grid-cols-2 gap-4">
+          <Metric label="Commits" value={data.contributions.commits} />
+          <Metric label="Pull requests" value={data.contributions.pullRequests} />
+          <Metric label="Issues" value={data.contributions.issues} />
+          <Metric label="Reviews" value={data.contributions.reviews} />
+        </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
         {weekPeak > 0 ? (
           <figure>
-            <div aria-hidden className="flex h-16 items-end gap-px border-b-2 border-current sm:h-24">
+            <div aria-hidden className="flex h-24 items-end gap-px border-b-2 border-current sm:h-36 lg:h-48">
               {weeks.map((count, week) => (
                 <div
                   key={week}
@@ -182,13 +186,13 @@ function ActivitySlide({ data }: { data: WrapData }) {
                 />
               ))}
             </div>
-            <figcaption className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] opacity-70">
+            <figcaption className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] opacity-70 sm:text-xs">
               Week by week
             </figcaption>
           </figure>
         ) : null}
         {rhythm && rhythm.activeDays > 0 && total > 0 ? (
-          <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-3 border-y border-current/30 py-3">
+          <div className="grid grid-cols-[1fr_1fr_1.3fr] gap-3 border-y border-current/30 py-3 sm:py-4">
             <Callout
               label="Daily average"
               value={(total / rhythm.totalDays).toFixed(1)}
@@ -208,12 +212,6 @@ function ActivitySlide({ data }: { data: WrapData }) {
             ) : null}
           </div>
         ) : null}
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <Metric label="Commits" value={data.contributions.commits} />
-        <Metric label="Pull requests" value={data.contributions.pullRequests} />
-        <Metric label="Issues" value={data.contributions.issues} />
-        <Metric label="Reviews" value={data.contributions.reviews} />
       </div>
     </div>
   );

@@ -73,6 +73,17 @@ body {
     var(--ink);
 }
 
+/* Widescreen editorial story: fill the viewport, never a phone card in a void. */
+@media (min-width: 1024px) {
+  .story-shell {
+    background:
+      radial-gradient(1400px 700px at 6% -8%, rgba(214, 255, 63, 0.1), transparent 52%),
+      radial-gradient(1000px 560px at 100% 0%, rgba(36, 87, 255, 0.14), transparent 48%),
+      radial-gradient(800px 400px at 70% 100%, rgba(255, 74, 42, 0.06), transparent 50%),
+      var(--ink);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

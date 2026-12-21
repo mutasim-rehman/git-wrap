@@ -5,10 +5,11 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { formatReset } from "@/lib/format";
 import type { SlideId, WrapData, WrapError } from "@/lib/types";
+import { archetypeVisual } from "@/lib/visual/archetypeTheme";
 import { Finale } from "./Finale";
 import { SlideView, slideTheme } from "./slides";
 
-const SLIDE_MS = 7000;
+const SLIDE_MS = 8000;
 
 export function WrapExperience({
   username,
@@ -62,6 +63,7 @@ export function WrapExperience({
   const slides = useMemo(() => data?.slides ?? [], [data]);
   const current = slides[index] as SlideId | undefined;
   const atFinale = current === "finale";
+  const visual = data ? archetypeVisual(data.archetype.id) : null;
 
   const go = useCallback(
     (next: number) => {
@@ -94,12 +96,27 @@ export function WrapExperience({
 
   if (loading) return <LoadingState username={username} year={year} />;
   if (error) return <ErrorState error={error} username={username} />;
-  if (!data || !current) return <ErrorState error={{ code: "upstream", message: "No story data." }} username={username} />;
+  if (!data || !current)
+    return (
+      <ErrorState error={{ code: "upstream", message: "No story data." }} username={username} />
+    );
 
   return (
-    <main className="story-shell flex min-h-dvh items-center justify-center lg:p-8">
+    <main className="story-shell relative flex min-h-dvh flex-col">
+      {/* Archetype motif wash — full bleed, never a phone card */}
       <div
-        className={`relative flex h-dvh w-full flex-col overflow-hidden lg:h-[min(920px,calc(100dvh-3rem))] lg:w-[min(760px,92vw)] lg:border lg:border-bone/15 lg:shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${slideTheme(current)}`}
+        className="pointer-events-none absolute inset-0 opacity-40"
+        aria-hidden
+        style={{
+          background: `
+            radial-gradient(900px 480px at 8% -5%, ${visual?.accent ?? "#d6ff3f"}22, transparent 55%),
+            radial-gradient(700px 420px at 100% 10%, ${visual?.secondary ?? "#2457ff"}18, transparent 50%)
+          `,
+        }}
+      />
+
+      <div
+        className={`relative flex min-h-dvh w-full flex-1 flex-col overflow-hidden ${slideTheme(current, data.archetype.id)}`}
         onTouchStart={(event) => {
           touchX.current = event.changedTouches[0]?.clientX ?? null;
         }}
@@ -113,76 +130,110 @@ export function WrapExperience({
           if (delta > 40) go(index - 1);
         }}
       >
-        <div className="flex gap-1 px-4 pt-4">
-          {progress.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-label={`Go to slide ${item + 1}`}
-              onClick={() => go(item)}
-              className="h-1 flex-1 bg-current/20"
-            >
-              <span
-                className="block h-full bg-current"
-                style={{ width: item < index ? "100%" : item === index ? "100%" : "0%" }}
-              />
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between px-4 py-3">
-          <Link href="/" className="font-mono text-[11px] uppercase tracking-[0.2em] opacity-70">
-            GitWrap
-          </Link>
-          <div className="flex gap-3 font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">
-            <button
-              type="button"
-              aria-pressed={paused}
-              aria-label={paused ? "Play story" : "Pause story"}
-              onClick={() => setPaused((value) => !value)}
-            >
-              {paused ? "Play" : "Pause"}
-            </button>
-            <button type="button" onClick={() => go(slides.length - 1)}>
-              Summary
-            </button>
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
+          <div className="flex gap-1.5">
+            {progress.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-label={`Go to slide ${item + 1}`}
+                onClick={() => go(item)}
+                className="h-1 flex-1 bg-current/20 sm:h-1.5"
+              >
+                <span
+                  className="block h-full bg-current transition-[width] duration-300"
+                  style={{
+                    width: item < index ? "100%" : item === index ? "100%" : "0%",
+                    background: item <= index ? visual?.accent : undefined,
+                  }}
+                />
+              </button>
+            ))}
           </div>
-        </div>
 
-        <div className="relative min-h-0 flex-1 px-5 pb-6">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={current}
-              className="h-full"
-              initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? undefined : { opacity: 0, y: -12 }}
-              transition={{ duration: 0.35 }}
-            >
-              {current === "finale" ? (
-                <Finale data={data} onReplay={() => go(0)} />
-              ) : (
-                <SlideView id={current} data={data} />
-              )}
-            </motion.div>
-          </AnimatePresence>
-
-          {!atFinale ? (
-            <>
+          <div className="flex items-center justify-between py-3 lg:py-4">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/"
+                className="font-mono text-[11px] uppercase tracking-[0.2em] opacity-70 sm:text-xs"
+              >
+                GitWrap
+              </Link>
+              <span className="hidden font-mono text-[11px] uppercase tracking-[0.16em] opacity-40 sm:inline">
+                / {data.year} / @{data.profile.login}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 aria-label="Previous slide"
-                className="absolute inset-y-0 left-0 z-10 w-1/3"
                 onClick={() => go(index - 1)}
-              />
+                className="hidden border border-current/25 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] opacity-80 hover:border-current sm:inline-flex"
+              >
+                Prev
+              </button>
               <button
                 type="button"
                 aria-label="Next slide"
-                className="absolute inset-y-0 right-0 z-10 w-2/3"
                 onClick={() => go(index + 1)}
-              />
-            </>
-          ) : null}
+                className="hidden border border-current/25 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] opacity-80 hover:border-current sm:inline-flex"
+              >
+                Next
+              </button>
+              <button
+                type="button"
+                aria-pressed={paused}
+                aria-label={paused ? "Play story" : "Pause story"}
+                onClick={() => setPaused((value) => !value)}
+                className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:text-xs"
+              >
+                {paused ? "Play" : "Pause"}
+              </button>
+              <button
+                type="button"
+                onClick={() => go(slides.length - 1)}
+                className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:text-xs"
+              >
+                Summary
+              </button>
+            </div>
+          </div>
+
+          <div className="relative min-h-0 flex-1 pb-5 lg:pb-8">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={current}
+                className="h-full"
+                initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
+                transition={{ duration: 0.32 }}
+              >
+                {current === "finale" ? (
+                  <Finale data={data} onReplay={() => go(0)} />
+                ) : (
+                  <SlideView id={current} data={data} />
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            {!atFinale ? (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous slide"
+                  className="absolute inset-y-0 left-0 z-10 w-[18%] sm:w-[12%] lg:w-[8%]"
+                  onClick={() => go(index - 1)}
+                />
+                <button
+                  type="button"
+                  aria-label="Next slide"
+                  className="absolute inset-y-0 right-0 z-10 w-[55%] sm:w-[40%] lg:w-[18%]"
+                  onClick={() => go(index + 1)}
+                />
+              </>
+            ) : null}
+          </div>
         </div>
       </div>
     </main>
@@ -205,16 +256,16 @@ function LoadingState({ username, year }: { username: string; year: number }) {
   }, [lines.length]);
 
   return (
-    <main className="story-shell flex min-h-dvh flex-col justify-between px-6 py-8">
+    <main className="story-shell flex min-h-dvh flex-col justify-between px-6 py-8 lg:px-12">
       <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-acid">
         GitWrap / {year}
       </p>
       <div>
-        <p className="font-serif text-3xl italic text-paper">Unwrapping</p>
-        <h1 className="mt-2 font-display text-5xl font-extrabold tracking-[-0.05em]">
+        <p className="font-serif text-3xl italic text-paper lg:text-4xl">Unwrapping</p>
+        <h1 className="mt-2 font-display text-5xl font-extrabold tracking-[-0.05em] lg:text-7xl">
           @{username}
         </h1>
-        <p className="mt-6 font-mono text-sm text-bone/70">{lines[line]}…</p>
+        <p className="mt-6 font-mono text-sm text-bone/70 sm:text-base">{lines[line]}…</p>
       </div>
       <div className="h-1 w-full bg-bone/10">
         <div className="h-full w-1/2 animate-pulse bg-acid" />
@@ -225,18 +276,18 @@ function LoadingState({ username, year }: { username: string; year: number }) {
 
 function ErrorState({ error, username }: { error: WrapError; username: string }) {
   return (
-    <main className="story-shell flex min-h-dvh flex-col justify-center px-6">
+    <main className="story-shell flex min-h-dvh flex-col justify-center px-6 lg:px-12">
       <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-vermilion">
         {error.code.replace("_", " ")}
       </p>
-      <h1 className="mt-4 max-w-xl font-display text-5xl font-extrabold tracking-[-0.05em]">
+      <h1 className="mt-4 max-w-3xl font-display text-5xl font-extrabold tracking-[-0.05em] lg:text-6xl">
         {error.code === "not_found"
           ? "No GitHub user by that name."
           : error.code === "rate_limited"
             ? "GitHub asked us to wait."
             : "This wrap could not be built."}
       </h1>
-      <p className="mt-4 max-w-lg text-base leading-7 text-bone/70">
+      <p className="mt-4 max-w-lg text-base leading-7 text-bone/70 sm:text-lg">
         {error.message}
         {error.resetAt ? ` Reset around ${formatReset(error.resetAt)}.` : ""}
       </p>

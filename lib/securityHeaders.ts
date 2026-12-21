@@ -4,7 +4,8 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://avatars.githubusercontent.com",
   "font-src 'self'",
-  "connect-src 'self'",
+  // html-to-image fetches avatars into canvas for PNG export.
+  "connect-src 'self' https://avatars.githubusercontent.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://github.com",

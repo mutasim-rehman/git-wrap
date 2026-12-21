@@ -3,30 +3,10 @@
 import { formatNumber } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
-import { monthlyTotals } from "@/lib/wrap/series";
-import type { FingerprintAxis } from "@/lib/intelligence/types";
-
-const GLYPH_AXES: FingerprintAxis[] = [
-  "cadence",
-  "intensity",
-  "breadth",
-  "collaboration",
-  "longevity",
-  "exploration",
-  "focus",
-  "momentum",
-];
-
-function glyphPoints(axes: Record<FingerprintAxis, number>, size: number) {
-  const cx = size / 2;
-  const cy = size / 2;
-  const radius = size * 0.42;
-  return GLYPH_AXES.map((axis, index) => {
-    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / GLYPH_AXES.length;
-    const r = radius * ((axes[axis] ?? 0) / 100);
-    return `${cx + Math.cos(angle) * r},${cy + Math.sin(angle) * r}`;
-  }).join(" ");
-}
+import { FINGERPRINT_AXES } from "@/lib/intelligence/fingerprint";
+import { archetypeVisual, BONE, INK, VERMILION } from "@/lib/visual/archetypeTheme";
+import { buildFingerprintArt } from "@/lib/visual/fingerprintArt";
+import type { ArtLayer } from "@/lib/visual/fingerprintArt";
 
 export type ShareFormat = "square" | "story" | "landscape";
 
@@ -36,52 +16,151 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
   landscape: { width: 1200, height: 630 },
 };
 
-const INK = "#0c0b09";
-const BONE = "#f3eee4";
-const ACID = "#d6ff3f";
-const VERMILION = "#ff4a2a";
-const RULE = "2px solid rgba(243,238,228,0.22)";
 const DISPLAY = "var(--font-syne), sans-serif";
 const SERIF = "var(--font-instrument), serif";
 const MONO = "var(--font-plex), monospace";
+const RULE = "2px solid rgba(243,238,228,0.22)";
 
-const label = {
+const labelStyle = {
   fontFamily: MONO,
   letterSpacing: "0.16em",
-  textTransform: "uppercase",
+  textTransform: "uppercase" as const,
   opacity: 0.7,
-} as const;
+};
 
-/** Shrinks display text so long names and numbers stay inside their column. */
 function fit(text: string, width: number, max: number, glyph = 0.82) {
   return Math.min(max, Math.floor(width / (Math.max(text.length, 1) * glyph)));
+}
+
+function ArtSvg({
+  layers,
+  size,
+}: {
+  layers: ArtLayer[];
+  size: number;
+}) {
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+      {layers.map((layer, index) => {
+        switch (layer.kind) {
+          case "rect":
+            return (
+              <rect
+                key={index}
+                x={layer.x}
+                y={layer.y}
+                width={layer.w}
+                height={layer.h}
+                fill={layer.fill}
+                opacity={layer.opacity ?? 1}
+              />
+            );
+          case "circle":
+            return (
+              <circle
+                key={index}
+                cx={layer.cx}
+                cy={layer.cy}
+                r={layer.r}
+                fill={layer.fill ?? "none"}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+              />
+            );
+          case "line":
+            return (
+              <line
+                key={index}
+                x1={layer.x1}
+                y1={layer.y1}
+                x2={layer.x2}
+                y2={layer.y2}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+              />
+            );
+          case "polygon":
+            return (
+              <polygon
+                key={index}
+                points={layer.points}
+                fill={layer.fill ?? "none"}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+              />
+            );
+          case "path":
+            return (
+              <path
+                key={index}
+                d={layer.d}
+                fill={layer.fill ?? "none"}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+              />
+            );
+        }
+      })}
+    </svg>
+  );
 }
 
 export function ShareCard({ data, format }: { data: WrapData; format: ShareFormat }) {
   const { width, height } = SHARE_SIZES[format];
   const story = format === "story";
   const wide = format === "landscape";
-  const pad = wide ? 44 : 64;
-  const border = wide ? 8 : 12;
+  const pad = wide ? 40 : story ? 56 : 52;
+  const border = wide ? 8 : 10;
   const inner = width - (pad + border) * 2;
-  const column = wide ? (inner - 56) / 2 : inner;
 
-  const name = data.profile.name || data.profile.login;
-  const total = data.contributions.total;
-  const totalText = total == null ? null : formatNumber(total);
-  const avatar = wide ? 88 : story ? 160 : 108;
+  const visual = archetypeVisual(data.archetype.id);
+  const insight = data.intelligence.surprising;
+  const heroValue = insight?.heroMetric.value ?? (data.contributions.total != null ? formatNumber(data.contributions.total) : data.archetype.title);
+  const heroUnit =
+    insight?.heroMetric.unit ??
+    (data.contributions.total != null ? `contributions in ${data.year}` : "archetype");
+  const discovery =
+    insight?.discovery ??
+    insight?.headline ??
+    `${data.archetype.title} — ${data.archetype.tagline}`;
+  const takeaway =
+    insight?.whyItMatters ??
+    data.archetype.rationale ??
+    "Verified GitHub activity, nothing invented.";
+
+  const glyphSize = wide ? 220 : story ? 420 : 340;
+  const layers = buildFingerprintArt({
+    size: glyphSize,
+    seed: `${data.profile.login}-${data.year}`,
+    axes: data.intelligence.fingerprint.axes,
+    accent: visual.accent,
+    secondary: visual.secondary,
+    ink: INK,
+    bone: BONE,
+    motif: visual.motif,
+  });
+
   const languages = data.languages.slice(0, story ? 5 : wide ? 3 : 4);
-  const months = monthlyTotals(data.contributions.days);
-  const monthPeak = Math.max(...months, 0);
-
-  const stats = [
+  const metrics = [
+    { label: "Contributions", value: data.contributions.total },
     { label: "Longest streak", value: data.rhythm?.longestStreak, suffix: "d" },
-    { label: "Active days", value: data.rhythm?.activeDays, suffix: "" },
-    { label: "Pull requests", value: data.collaboration.pullRequests, suffix: "" },
-    { label: "Repo stars", value: data.shipped.totalStars, suffix: "" },
-  ]
-    .filter((stat) => Boolean(stat.value))
-    .slice(0, story ? 4 : 3);
+    { label: "Active days", value: data.rhythm?.activeDays },
+  ].filter((item) => item.value != null && item.value > 0) as {
+    label: string;
+    value: number;
+    suffix?: string;
+  }[];
+
+  const topAxes = FINGERPRINT_AXES.map((axis) => ({
+    axis,
+    value: data.intelligence.fingerprint.axes[axis],
+  }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 3);
 
   const masthead = (
     <div
@@ -90,164 +169,146 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
         justifyContent: "space-between",
         alignItems: "center",
         borderBottom: RULE,
-        paddingBottom: wide ? 16 : 24,
+        paddingBottom: wide ? 12 : 18,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 26, height: 26, background: ACID, transform: "rotate(-8deg)" }} />
-        <span style={{ fontSize: wide ? 28 : 34, fontWeight: 800, letterSpacing: "-0.03em" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ width: 22, height: 22, background: visual.accent, transform: "rotate(-8deg)" }} />
+        <span style={{ fontSize: wide ? 26 : 32, fontWeight: 800, letterSpacing: "-0.03em" }}>
           GitWrap
         </span>
       </div>
-      <span style={{ fontFamily: MONO, fontSize: wide ? 24 : 30, letterSpacing: "0.2em", color: ACID }}>
+      <span style={{ fontFamily: MONO, fontSize: wide ? 20 : 26, letterSpacing: "0.2em", color: visual.accent }}>
         {data.year}
       </span>
     </div>
   );
 
+  const avatarSize = wide ? 64 : story ? 96 : 72;
   const identity = (
-    <div style={{ display: "flex", alignItems: "center", gap: wide ? 20 : 28 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={data.profile.avatarUrl}
         alt=""
         crossOrigin="anonymous"
+        referrerPolicy="no-referrer"
         style={{
-          width: avatar,
-          height: avatar,
+          width: avatarSize,
+          height: avatarSize,
           flexShrink: 0,
           objectFit: "cover",
-          border: `4px solid ${ACID}`,
+          border: `3px solid ${visual.accent}`,
+          background: visual.accent,
         }}
       />
       <div style={{ minWidth: 0 }}>
         <div
           style={{
-            fontSize: fit(name, column - avatar - 28, wide ? 40 : story ? 68 : 56),
+            fontSize: fit(data.profile.name || data.profile.login, inner * 0.45, wide ? 28 : story ? 42 : 34),
             fontWeight: 800,
             lineHeight: 1,
             letterSpacing: "-0.03em",
           }}
         >
-          {name}
+          {data.profile.name || data.profile.login}
         </div>
-        <div style={{ marginTop: 10, fontFamily: MONO, fontSize: wide ? 20 : 26, opacity: 0.75 }}>
+        <div style={{ marginTop: 6, fontFamily: MONO, fontSize: wide ? 16 : 20, opacity: 0.7 }}>
           @{data.profile.login}
         </div>
-      </div>
-    </div>
-  );
-
-  const hero = totalText ? (
-    <div>
-      <div
-        style={{
-          fontSize: fit(totalText, column, wide ? 140 : story ? 260 : 160, 0.96),
-          fontWeight: 800,
-          lineHeight: 0.9,
-          letterSpacing: "-0.06em",
-          color: ACID,
-        }}
-      >
-        {totalText}
-      </div>
-      <div style={{ marginTop: 8, fontFamily: SERIF, fontStyle: "italic", fontSize: wide ? 28 : 40 }}>
-        contributions in {data.year}
-      </div>
-    </div>
-  ) : null;
-
-  const badge = (
-    <div
-      style={{
-        alignSelf: "flex-start",
-        background: VERMILION,
-        color: INK,
-        padding: wide ? "10px 18px" : "16px 26px",
-        transform: "rotate(-2deg)",
-      }}
-    >
-      <div style={{ ...label, opacity: 0.85, fontSize: wide ? 12 : 16 }}>Archetype</div>
-      <div
-        style={{
-          fontSize: fit(data.archetype.title, column - 60, wide ? 32 : story ? 56 : 42),
-          fontWeight: 800,
-          lineHeight: 1.1,
-        }}
-      >
-        {data.archetype.title}
-      </div>
-    </div>
-  );
-
-  const statRow = stats.length ? (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: `repeat(${story ? Math.min(stats.length, 2) : stats.length}, minmax(0, 1fr))`,
-        gap: wide ? 16 : 28,
-      }}
-    >
-      {stats.map((stat) => (
-        <div key={stat.label} style={{ borderTop: RULE, paddingTop: 14 }}>
-          <div style={{ ...label, fontSize: wide ? 11 : 16 }}>{stat.label}</div>
-          <div style={{ marginTop: 6, fontSize: wide ? 34 : story ? 72 : 46, fontWeight: 800 }}>
-            {formatNumber(stat.value as number)}
-            {stat.suffix}
-          </div>
+        <div
+          style={{
+            marginTop: 8,
+            alignSelf: "flex-start",
+            display: "inline-block",
+            background: VERMILION,
+            color: INK,
+            padding: "4px 10px",
+            fontSize: wide ? 14 : 18,
+            fontWeight: 800,
+          }}
+        >
+          {data.archetype.title}
         </div>
-      ))}
+      </div>
     </div>
-  ) : null;
+  );
+
+  const heroBlock = (
+    <div>
+      <div style={{ ...labelStyle, fontSize: wide ? 12 : 16, marginBottom: 8 }}>
+        {insight ? "Top discovery" : "Year mark"}
+      </div>
+      <div
+        style={{
+          fontSize: fit(String(heroValue), inner * (wide ? 0.42 : 0.7), wide ? 96 : story ? 160 : 120, 0.7),
+          fontWeight: 800,
+          lineHeight: 0.88,
+          letterSpacing: "-0.06em",
+          color: visual.accent,
+        }}
+      >
+        {heroValue}
+      </div>
+      <div style={{ marginTop: 8, fontFamily: MONO, fontSize: wide ? 14 : 18, letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.75 }}>
+        {heroUnit}
+      </div>
+      <div
+        style={{
+          marginTop: wide ? 12 : 18,
+          fontFamily: SERIF,
+          fontStyle: "italic",
+          fontSize: wide ? 22 : story ? 36 : 28,
+          lineHeight: 1.2,
+          maxWidth: wide ? inner * 0.48 : inner,
+        }}
+      >
+        {discovery}
+      </div>
+      {!wide ? (
+        <div
+          style={{
+            marginTop: 14,
+            fontSize: story ? 24 : 20,
+            lineHeight: 1.35,
+            opacity: 0.82,
+            maxWidth: inner * 0.92,
+          }}
+        >
+          {takeaway.length > 180 ? `${takeaway.slice(0, 177)}…` : takeaway}
+        </div>
+      ) : null}
+    </div>
+  );
 
   const languageBar = languages.length ? (
     <div>
-      <div style={{ ...label, fontSize: wide ? 11 : 16, marginBottom: 12 }}>Top languages</div>
-      <div
-        style={{
-          display: "flex",
-          gap: 4,
-          height: wide ? 14 : 24,
-          background: "rgba(243,238,228,0.18)",
-        }}
-      >
+      <div style={{ ...labelStyle, fontSize: wide ? 11 : 14, marginBottom: 10 }}>Languages</div>
+      <div style={{ display: "flex", gap: 3, height: wide ? 12 : 18, background: "rgba(243,238,228,0.15)" }}>
         {languages.map((language) => (
           <div
             key={language.name}
             style={{
               flexGrow: language.share,
               flexBasis: 0,
-              minWidth: 8,
+              minWidth: 6,
               background: languageColor(language.name, language.color),
             }}
           />
         ))}
-        <div
-          style={{
-            flexGrow: Math.max(0, 1 - languages.reduce((sum, item) => sum + item.share, 0)),
-            flexBasis: 0,
-          }}
-        />
       </div>
       <div
         style={{
           display: "flex",
           flexWrap: "wrap",
-          gap: wide ? "6px 16px" : "10px 28px",
-          marginTop: 14,
+          gap: wide ? "4px 14px" : "8px 18px",
+          marginTop: 10,
           fontFamily: MONO,
-          fontSize: wide ? 15 : 22,
+          fontSize: wide ? 13 : 18,
         }}
       >
         {languages.map((language) => (
-          <span key={language.name} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span
-              style={{
-                width: 12,
-                height: 12,
-                background: languageColor(language.name, language.color),
-              }}
-            />
+          <span key={language.name}>
             {language.name} {Math.round(language.share * 100)}%
           </span>
         ))}
@@ -255,61 +316,63 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
     </div>
   ) : null;
 
-  const insight = data.intelligence.surprising?.headline;
-  const glyphSize = wide ? 84 : story ? 150 : 96;
-  const glyph = (
-    <svg width={glyphSize} height={glyphSize} viewBox={`0 0 ${glyphSize} ${glyphSize}`} aria-hidden>
-      <polygon
-        points={glyphPoints(data.intelligence.fingerprint.axes, glyphSize)}
-        fill="rgba(214,255,63,0.28)"
-        stroke={ACID}
-        strokeWidth={2}
-      />
-    </svg>
-  );
+  const metricRow = metrics.length ? (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${Math.min(metrics.length, wide ? 3 : story ? 3 : 3)}, minmax(0,1fr))`,
+        gap: wide ? 12 : 20,
+      }}
+    >
+      {metrics.map((metric) => (
+        <div key={metric.label} style={{ borderTop: RULE, paddingTop: 10 }}>
+          <div style={{ ...labelStyle, fontSize: wide ? 10 : 13 }}>{metric.label}</div>
+          <div style={{ marginTop: 4, fontSize: wide ? 28 : story ? 48 : 36, fontWeight: 800 }}>
+            {formatNumber(metric.value)}
+            {metric.suffix ?? ""}
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : null;
 
-  const chart =
-    story && monthPeak > 0 ? (
-      <div>
-        <div style={{ ...label, fontSize: 16, marginBottom: 16 }}>The shape of the year</div>
-        <div style={{ display: "flex", gap: 12, height: 260, borderBottom: RULE }}>
-          {months.map((count, month) => (
-            <div key={month} style={{ flex: 1, display: "flex", alignItems: "flex-end" }}>
-              <div
-                style={{
-                  width: "100%",
-                  height: `${(count / monthPeak) * 100}%`,
-                  background: count === monthPeak ? ACID : BONE,
-                }}
-              />
-            </div>
-          ))}
+  const axisRow = (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: wide ? 10 : 14 }}>
+      {topAxes.map((item) => (
+        <div
+          key={item.axis}
+          style={{
+            border: `1px solid ${visual.accent}55`,
+            padding: wide ? "6px 10px" : "8px 12px",
+            fontFamily: MONO,
+            fontSize: wide ? 12 : 16,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+          }}
+        >
+          {item.axis} {item.value}
         </div>
-        <div style={{ display: "flex", gap: 12, marginTop: 10, fontFamily: MONO, fontSize: 18 }}>
-          {"JFMAMJJASOND".split("").map((letter, month) => (
-            <span key={month} style={{ flex: 1, textAlign: "center", opacity: 0.7 }}>
-              {letter}
-            </span>
-          ))}
-        </div>
-      </div>
-    ) : null;
+      ))}
+    </div>
+  );
 
   const footer = (
     <div
       style={{
-        ...label,
+        ...labelStyle,
         display: "flex",
         justifyContent: "space-between",
         borderTop: RULE,
-        paddingTop: wide ? 14 : 22,
-        fontSize: wide ? 12 : 16,
+        paddingTop: wide ? 12 : 16,
+        fontSize: wide ? 11 : 14,
       }}
     >
       <span>gitwrap · verified github data</span>
       <span>{data.tenureLabel}</span>
     </div>
   );
+
+  const art = <ArtSvg layers={layers} size={glyphSize} />;
 
   return (
     <div
@@ -323,52 +386,50 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
         fontFamily: DISPLAY,
         textAlign: "left",
         padding: pad,
-        border: `${border}px solid ${ACID}`,
+        border: `${border}px solid ${visual.accent}`,
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        gap: wide ? 14 : story ? 22 : 10,
+        gap: wide ? 12 : story ? 20 : 14,
       }}
     >
       {masthead}
+
       {wide ? (
-        <div style={{ display: "grid", gridTemplateColumns: `${column}px ${column}px`, gap: 56 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1.05fr 0.95fr", gap: 36, flex: 1, minHeight: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, justifyContent: "space-between" }}>
             {identity}
-            {hero}
+            {heroBlock}
+            {metricRow}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            {badge}
-            {glyph}
-          </div>
-          {statRow}
-          {languageBar}
-          {insight ? (
-            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: wide ? 18 : 26, lineHeight: 1.25 }}>
-              {insight}
-            </div>
-          ) : null}
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>{art}</div>
+            {axisRow}
+            {languageBar}
           </div>
         </div>
       ) : (
         <>
           {identity}
-          {hero}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-              {badge}
-              {glyph}
-            </div>
-            {statRow}
-            {chart}
-            {languageBar}
-            {insight ? (
-              <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 22, lineHeight: 1.2 }}>
-                {insight}
-              </div>
-            ) : null}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: story ? "1fr" : "1fr auto",
+              gap: story ? 20 : 16,
+              alignItems: "start",
+              flex: 1,
+              minHeight: 0,
+            }}
+          >
+            {heroBlock}
+            <div style={{ justifySelf: story ? "center" : "end" }}>{art}</div>
+          </div>
+          {axisRow}
+          {metricRow}
+          {languageBar}
         </>
       )}
+
       {footer}
     </div>
   );
