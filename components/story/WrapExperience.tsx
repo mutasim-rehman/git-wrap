@@ -167,13 +167,13 @@ export function WrapExperience({
               <button
                 type="button"
                 aria-label="Previous slide"
-                className="absolute inset-y-0 left-0 w-1/3"
+                className="absolute inset-y-0 left-0 z-10 w-1/3"
                 onClick={() => go(index - 1)}
               />
               <button
                 type="button"
                 aria-label="Next slide"
-                className="absolute inset-y-0 right-0 w-2/3"
+                className="absolute inset-y-0 right-0 z-10 w-2/3"
                 onClick={() => go(index + 1)}
               />
             </>

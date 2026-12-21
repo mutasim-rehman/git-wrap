@@ -4,6 +4,29 @@ import { formatNumber } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
 import { monthlyTotals } from "@/lib/wrap/series";
+import type { FingerprintAxis } from "@/lib/intelligence/types";
+
+const GLYPH_AXES: FingerprintAxis[] = [
+  "consistency",
+  "intensity",
+  "diversity",
+  "collaboration",
+  "persistence",
+  "exploration",
+  "focus",
+  "momentum",
+];
+
+function glyphPoints(axes: Record<FingerprintAxis, number>, size: number) {
+  const cx = size / 2;
+  const cy = size / 2;
+  const radius = size * 0.42;
+  return GLYPH_AXES.map((axis, index) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / GLYPH_AXES.length;
+    const r = radius * ((axes[axis] ?? 0) / 100);
+    return `${cx + Math.cos(angle) * r},${cy + Math.sin(angle) * r}`;
+  }).join(" ");
+}
 
 export type ShareFormat = "square" | "story" | "landscape";
 
@@ -232,6 +255,19 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
     </div>
   ) : null;
 
+  const insight = data.intelligence.surprising?.headline;
+  const glyphSize = wide ? 84 : story ? 150 : 96;
+  const glyph = (
+    <svg width={glyphSize} height={glyphSize} viewBox={`0 0 ${glyphSize} ${glyphSize}`} aria-hidden>
+      <polygon
+        points={glyphPoints(data.intelligence.fingerprint.axes, glyphSize)}
+        fill="rgba(214,255,63,0.28)"
+        stroke={ACID}
+        strokeWidth={2}
+      />
+    </svg>
+  );
+
   const chart =
     story && monthPeak > 0 ? (
       <div>
@@ -291,7 +327,7 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        gap: wide ? 18 : story ? 28 : 16,
+        gap: wide ? 14 : story ? 22 : 10,
       }}
     >
       {masthead}
@@ -302,19 +338,35 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
             {hero}
           </div>
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             {badge}
-            {statRow}
-            {languageBar}
+            {glyph}
+          </div>
+          {statRow}
+          {languageBar}
+          {insight ? (
+            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: wide ? 18 : 26, lineHeight: 1.25 }}>
+              {insight}
+            </div>
+          ) : null}
           </div>
         </div>
       ) : (
         <>
           {identity}
           {hero}
-          {badge}
-          {statRow}
-          {chart}
-          {languageBar}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+              {badge}
+              {glyph}
+            </div>
+            {statRow}
+            {chart}
+            {languageBar}
+            {insight ? (
+              <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 22, lineHeight: 1.2 }}>
+                {insight}
+              </div>
+            ) : null}
         </>
       )}
       {footer}

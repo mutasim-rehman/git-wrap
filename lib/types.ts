@@ -88,6 +88,12 @@ export type SlideId =
   | "collab"
   | "archetype"
   | "achievements"
+  | "waveform"
+  | "evolution"
+  | "galaxy"
+  | "constellation"
+  | "fingerprint"
+  | "insight"
   | "empty"
   | "finale";
 
@@ -130,6 +136,7 @@ export type WrapData = {
   achievements: Achievement[];
   emptyYear: boolean;
   slides: SlideId[];
+  intelligence: import("@/lib/intelligence/types").IntelligenceReport;
 };
 
 export type WrapErrorCode =

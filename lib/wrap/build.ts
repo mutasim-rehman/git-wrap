@@ -6,16 +6,15 @@ import {
   GitHubRateLimitError,
   GitHubUpstreamError,
 } from "@/lib/github/errors";
-import { fetchGraphQlBundle } from "@/lib/github/graphql";
+import { fetchGraphQlBundle, fetchPriorYearCalendar } from "@/lib/github/graphql";
+import { runIntelligence } from "@/lib/intelligence";
+import type { RepoCommitWeight } from "@/lib/intelligence/projectDna";
 import { fetchProfile, fetchRepos } from "@/lib/github/rest";
 import { fetchSearchCollaboration } from "@/lib/github/search";
 import type { DataMode, RepoSummary, WrapData } from "@/lib/types";
 import { yearRange } from "@/lib/validate";
-import { deriveAchievements } from "./achievements";
-import { archetypeFromWrap } from "./archetype";
 import { computeLanguages } from "./languages";
 import { computeRhythm } from "./rhythm";
-import { selectSlides } from "./slides";
 
 export type BuildWrapInput = {
   username: string;
@@ -41,7 +40,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     input.oauthLogin?.toLowerCase() === username.toLowerCase();
   const token = viewingSelf ? input.oauthToken : input.serverToken;
   const dataMode: DataMode = viewingSelf ? "oauth" : token ? "token" : "public";
-  const cacheKey = `wrap:${username.toLowerCase()}:${year}:${dataMode}:${viewingSelf ? "self" : "other"}`;
+  const cacheKey = `wrap:v2:${username.toLowerCase()}:${year}:${dataMode}:${viewingSelf ? "self" : "other"}`;
   const cached = cacheGet<WrapData>(cacheKey);
   if (cached) return cached;
 
@@ -61,6 +60,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
   let contributionSource: WrapData["contributions"]["source"] = "unavailable";
   let repos: RepoSummary[] = [];
   let reposTruncated = false;
+  let commitWeights: RepoCommitWeight[] | null = null;
 
   if (token) {
     try {
@@ -81,6 +81,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
       contributionSource = "graphql";
       repos = graph.repos;
       reposTruncated = graph.repoTotal > graph.repos.length;
+      commitWeights = graph.commitWeights;
     } catch (error) {
       if (error instanceof GitHubRateLimitError || error instanceof GitHubNotFoundError) {
         throw error;
@@ -132,6 +133,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     reviews: reviews,
     externalPullRequests: null as number | null,
     externalRepos: [] as string[],
+    externalHits: [] as { repo: string; author: string | null }[],
   };
   let collabSource: WrapData["collaboration"]["source"] =
     contributionSource === "graphql" ? "graphql" : "search";
@@ -151,6 +153,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
       reviews: reviews ?? searched.reviews,
       externalPullRequests: searched.externalPullRequests,
       externalRepos: searched.externalRepos,
+      externalHits: searched.externalHits,
     };
     if (contributionSource !== "graphql") {
       pullRequests = searched.pullRequests;
@@ -221,19 +224,64 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     emptyYear,
   };
 
-  const achievements = deriveAchievements(draft);
-  const archetype = archetypeFromWrap({
-    contributions: draft.contributions,
-    rhythm: draft.rhythm,
-    languages: draft.languages,
-    shipped: draft.shipped,
+  let previousDays: WrapData["contributions"]["days"] | null = null;
+  let previousTotal: number | null = null;
+  if (year > 2024 || year === 2024) {
+    try {
+      const prior = yearRange(year - 1);
+      if (token && contributionSource === "graphql") {
+        const calendar = await fetchPriorYearCalendar(
+          profile.login,
+          prior.from,
+          prior.to,
+          year - 1,
+          { token },
+        );
+        previousDays = calendar?.days ?? null;
+        previousTotal = calendar?.total ?? null;
+      } else {
+        const calendar = await fetchPublicCalendar(
+          profile.login,
+          year - 1,
+          prior.fromDate,
+          prior.toDate,
+        );
+        previousDays = calendar.days;
+        previousTotal = calendar.total;
+      }
+    } catch {
+      limitations.push(
+        "Prior-year contribution data could not be loaded, so year-over-year comparisons were omitted.",
+      );
+    }
+  } else {
+    limitations.push("Year-over-year comparison is available for 2025 and 2026.");
+  }
+
+  const intelligence = runIntelligence({
+    year,
+    login: profile.login,
+    asOf: range.to,
+    expectedDays: (Date.parse(range.toDate) - Date.parse(range.fromDate)) / 86_400_000 + 1,
+    days,
+    total: total ?? 0,
+    repos,
+    reposTruncated,
+    languages,
     collaboration: draft.collaboration,
+    externalHits: search.externalHits,
+    commitWeights,
+    previousDays,
+    previousTotal,
   });
 
-  const withPersona = { ...draft, achievements, archetype };
   const wrap: WrapData = {
-    ...withPersona,
-    slides: selectSlides(withPersona),
+    ...draft,
+    limitations,
+    achievements: intelligence.achievements,
+    archetype: intelligence.archetype,
+    intelligence: intelligence.report,
+    slides: emptyYear ? ["opening", "empty", "finale"] : intelligence.slides,
   };
 
   cacheSet(cacheKey, wrap, WRAP_TTL_MS);

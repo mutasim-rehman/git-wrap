@@ -5,6 +5,7 @@ type SearchResponse = {
   items: {
     repository_url: string;
     title: string;
+    user?: { login: string } | null;
     pull_request?: { merged_at: string | null };
   }[];
 };
@@ -35,6 +36,7 @@ export type SearchCollaboration = {
   reviews: number;
   externalPullRequests: number;
   externalRepos: string[];
+  externalHits: { repo: string; author: string | null }[];
 };
 
 export async function fetchSearchCollaboration(
@@ -54,17 +56,15 @@ export async function fetchSearchCollaboration(
       searchItems(
         `author:${username} type:pr -user:${username} ${range}`,
         auth,
-        10,
+        40,
       ),
     ]);
 
-  const externalRepos = [
-    ...new Set(
-      external.items.map((item) =>
-        item.repository_url.replace("https://api.github.com/repos/", ""),
-      ),
-    ),
-  ];
+  const externalHits = external.items.map((item) => ({
+    repo: item.repository_url.replace("https://api.github.com/repos/", ""),
+    author: item.user?.login ?? null,
+  }));
+  const externalRepos = [...new Set(externalHits.map((item) => item.repo))];
 
   return {
     pullRequests,
@@ -73,6 +73,7 @@ export async function fetchSearchCollaboration(
     reviews,
     externalPullRequests: external.total_count,
     externalRepos,
+    externalHits,
   };
 }
 

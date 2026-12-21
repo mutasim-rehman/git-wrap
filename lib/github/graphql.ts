@@ -12,6 +12,10 @@ query GitWrapUser($login: String!, $from: DateTime!, $to: DateTime!, $after: Str
       totalPullRequestContributions
       totalPullRequestReviewContributions
       restrictedContributionsCount
+      commitContributionsByRepository(maxRepositories: 25) {
+        contributions { totalCount }
+        repository { nameWithOwner isFork }
+      }
       contributionCalendar {
         totalContributions
         weeks {
@@ -73,6 +77,10 @@ type GraphQlResponse = {
         totalPullRequestContributions: number;
         totalPullRequestReviewContributions: number;
         restrictedContributionsCount: number;
+        commitContributionsByRepository: {
+          contributions: { totalCount: number };
+          repository: { nameWithOwner: string; isFork: boolean };
+        }[];
         contributionCalendar: {
           totalContributions: number;
           weeks: {
@@ -112,6 +120,7 @@ export type GraphQlBundle = {
   days: ContributionDay[];
   repos: RepoSummary[];
   repoTotal: number;
+  commitWeights: { fullName: string; commits: number }[];
 };
 
 function mapRepo(node: GraphQlRepo): RepoSummary {
@@ -216,5 +225,81 @@ export async function fetchGraphQlBundle(
     days,
     repos,
     repoTotal: user.repositories.totalCount,
+    commitWeights: (collection.commitContributionsByRepository ?? [])
+      .filter((item) => item.repository && !item.repository.isFork)
+      .map((item) => ({
+        fullName: item.repository.nameWithOwner,
+        commits: item.contributions.totalCount,
+      })),
   };
+}
+
+const PRIOR_QUERY = `
+query GitWrapPrior($login: String!, $from: DateTime!, $to: DateTime!) {
+  user(login: $login) {
+    contributionsCollection(from: $from, to: $to) {
+      contributionCalendar {
+        totalContributions
+        weeks {
+          contributionDays {
+            date
+            contributionCount
+            contributionLevel
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+export async function fetchPriorYearCalendar(
+  username: string,
+  from: string,
+  to: string,
+  year: number,
+  auth: GitHubAuth,
+): Promise<{ total: number; days: ContributionDay[] } | null> {
+  const response = await githubFetch("/graphql", auth, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query: PRIOR_QUERY,
+      variables: { login: username, from, to },
+    }),
+  });
+  if (!response.ok) return null;
+  const json = (await response.json()) as {
+    data?: {
+      user: null | {
+        contributionsCollection: {
+          contributionCalendar: {
+            totalContributions: number;
+            weeks: {
+              contributionDays: {
+                date: string;
+                contributionCount: number;
+                contributionLevel: string;
+              }[];
+            }[];
+          };
+        };
+      };
+    };
+  };
+  const calendar = json.data?.user?.contributionsCollection.contributionCalendar;
+  if (!calendar) return null;
+  const days: ContributionDay[] = [];
+  for (const week of calendar.weeks) {
+    for (const day of week.contributionDays) {
+      if (!day.date.startsWith(String(year))) continue;
+      days.push({
+        date: day.date,
+        count: day.contributionCount,
+        level: LEVEL_MAP[day.contributionLevel] ?? 0,
+      });
+    }
+  }
+  days.sort((a, b) => a.date.localeCompare(b.date));
+  return { total: calendar.totalContributions, days };
 }

@@ -5,6 +5,7 @@ import type { SlideId, WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
 import { monthlyTotals, weeklyTotals } from "@/lib/wrap/series";
 import { formatNumber, monthName } from "@/lib/format";
+import { IntelligenceSlide } from "./IntelligenceSlides";
 
 function Kicker({ children }: { children: React.ReactNode }) {
   return (
@@ -58,6 +59,13 @@ export function SlideView({
       return <ArchetypeSlide data={data} />;
     case "achievements":
       return <AchievementsSlide data={data} />;
+    case "waveform":
+    case "evolution":
+    case "galaxy":
+    case "constellation":
+    case "fingerprint":
+    case "insight":
+      return <IntelligenceSlide id={id} data={data} />;
     case "empty":
       return <EmptySlide data={data} />;
     case "finale":
@@ -91,6 +99,18 @@ export function slideTheme(id: SlideId): string {
       return "bg-ink text-bone";
     case "finale":
       return "bg-ink text-bone";
+    case "waveform":
+      return "bg-ink text-bone";
+    case "evolution":
+      return "bg-cobalt text-bone";
+    case "galaxy":
+      return "bg-ink text-bone";
+    case "constellation":
+      return "bg-ink text-acid";
+    case "fingerprint":
+      return "bg-paper text-ink";
+    case "insight":
+      return "bg-vermilion text-bone";
   }
 }
 

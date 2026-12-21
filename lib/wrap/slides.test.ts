@@ -66,6 +66,7 @@ function base(overrides: Partial<WrapData> = {}): Omit<WrapData, "slides"> {
     },
     achievements: [],
     emptyYear: true,
+    intelligence: undefined as never,
     ...overrides,
   };
 }
