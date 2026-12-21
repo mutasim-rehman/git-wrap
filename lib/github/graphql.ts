@@ -16,6 +16,14 @@ query GitWrapUser($login: String!, $from: DateTime!, $to: DateTime!, $after: Str
         contributions { totalCount }
         repository { nameWithOwner isFork }
       }
+      pullRequestContributionsByRepository(maxRepositories: 25) {
+        contributions { totalCount }
+        repository { nameWithOwner owner { login } }
+      }
+      pullRequestReviewContributionsByRepository(maxRepositories: 25) {
+        contributions { totalCount }
+        repository { nameWithOwner owner { login } }
+      }
       contributionCalendar {
         totalContributions
         weeks {
@@ -53,6 +61,11 @@ query GitWrapUser($login: String!, $from: DateTime!, $to: DateTime!, $after: Str
 }
 `;
 
+type RepoContribution = {
+  contributions: { totalCount: number };
+  repository: { nameWithOwner: string; owner?: { login: string } | null };
+};
+
 type GraphQlRepo = {
   name: string;
   nameWithOwner: string;
@@ -81,6 +94,8 @@ type GraphQlResponse = {
           contributions: { totalCount: number };
           repository: { nameWithOwner: string; isFork: boolean };
         }[];
+        pullRequestContributionsByRepository: RepoContribution[] | null;
+        pullRequestReviewContributionsByRepository: RepoContribution[] | null;
         contributionCalendar: {
           totalContributions: number;
           weeks: {
@@ -121,7 +136,27 @@ export type GraphQlBundle = {
   repos: RepoSummary[];
   repoTotal: number;
   commitWeights: { fullName: string; commits: number }[];
+  externalHits: { repo: string; author: string | null }[];
 };
+
+/** Repositories owned by someone else, from contribution-by-repository groups. */
+export function collectExternalRepos(
+  login: string,
+  groups: (RepoContribution | null | undefined)[] | null | undefined,
+): { repo: string; author: string | null }[] {
+  const seen = new Set<string>();
+  const hits: { repo: string; author: string | null }[] = [];
+  for (const item of groups ?? []) {
+    const owner = item?.repository?.owner?.login;
+    const repo = item?.repository?.nameWithOwner;
+    if (!owner || !repo || (item?.contributions?.totalCount ?? 0) <= 0) continue;
+    if (owner.toLowerCase() === login.toLowerCase()) continue;
+    if (seen.has(repo)) continue;
+    seen.add(repo);
+    hits.push({ repo, author: null });
+  }
+  return hits;
+}
 
 function mapRepo(node: GraphQlRepo): RepoSummary {
   return {
@@ -231,6 +266,10 @@ export async function fetchGraphQlBundle(
         fullName: item.repository.nameWithOwner,
         commits: item.contributions.totalCount,
       })),
+    externalHits: [
+      ...collectExternalRepos(user.login, collection.pullRequestContributionsByRepository),
+      ...collectExternalRepos(user.login, collection.pullRequestReviewContributionsByRepository),
+    ].filter((hit, index, all) => all.findIndex((item) => item.repo === hit.repo) === index),
   };
 }
 

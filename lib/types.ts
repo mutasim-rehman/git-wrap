@@ -38,6 +38,11 @@ export type RepoSummary = {
   forks: number;
   createdAt: string;
   pushedAt: string | null;
+  /**
+   * Previous push before `pushedAt`, when a caller has it.
+   * Absent on live GitHub repo summaries; revival is not inferred without it.
+   */
+  previousPushAt?: string | null;
   fork: boolean;
   private: boolean;
 };
@@ -137,6 +142,14 @@ export type WrapData = {
   emptyYear: boolean;
   slides: SlideId[];
   intelligence: import("@/lib/intelligence/types").IntelligenceReport;
+  diagnostics?: WrapDiagnostics;
+};
+
+export type WrapDiagnostics = {
+  durationMs: number;
+  apiCalls: number;
+  searchCalls: number;
+  cache: "hit" | "miss" | "revalidating";
 };
 
 export type WrapErrorCode =

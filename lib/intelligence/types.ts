@@ -18,11 +18,56 @@ export type InsightDimension =
   | "fingerprint"
   | "achievement";
 
+export type ArchetypeTheme =
+  | "pace-shift"
+  | "steady-cadence"
+  | "burst"
+  | "comeback"
+  | "personal-rhythm"
+  | "flagship"
+  | "fragmented"
+  | "serial-launch"
+  | "revival"
+  | "commitment"
+  | "constellation"
+  | "yoy"
+  | "momentum"
+  | "maintainer"
+  | "quiet";
+
+export type HeroMetric = {
+  value: string;
+  unit: string;
+  label: string;
+};
+
+export type StoryEvidence = {
+  summary: string;
+  method: string;
+  sampleSize: number;
+  dataCoverage: number;
+  pValue: number | null;
+  effectSize: number | null;
+  effectLabel: string | null;
+  before: number | null;
+  after: number | null;
+  beforeSeries?: number[];
+  afterSeries?: number[];
+};
+
 export type Insight = InsightEvidence & {
   id: string;
   dimension: InsightDimension;
   title: string;
   headline: string;
+  /** What did we discover? Punchy hero line. */
+  discovery: string;
+  /** Why is it interesting, against this developer's own baseline. */
+  whyItMatters: string;
+  /** Exact numbers, test, sample, coverage, and method. */
+  evidence: StoryEvidence;
+  heroMetric: HeroMetric;
+  archetypeTheme: ArchetypeTheme;
   novelty: number;
   personalRelevance: number;
   statisticalStrength: number;
@@ -54,6 +99,17 @@ export type Comeback = {
   reboundCount: number;
 };
 
+export type PersonalDeviation = {
+  kind: "weekday" | "month";
+  label: string;
+  mean: number;
+  baseline: number;
+  /** Signed percent vs the developer's own daily mean. +62 means 62% above baseline. */
+  liftPercent: number;
+  samples: number;
+  pValue: number | null;
+};
+
 export type RhythmReport = {
   weeks: WeekPoint[];
   gini: number | null;
@@ -66,6 +122,8 @@ export type RhythmReport = {
   anomalies: Anomaly[];
   peakWeekMultiple: number | null;
   comeback: Comeback | null;
+  baselines: PersonalDeviation[];
+  baselineAnomaly: PersonalDeviation | null;
   evidence: InsightEvidence | null;
 };
 
@@ -82,12 +140,33 @@ export type ChangePoint = {
   beforeMean: number;
   afterMean: number;
   direction: "up" | "down";
+  /** Signed percent change of the weekly mean, `(after - before) / before * 100`. Null when the before mean is ~0. */
+  percentLift: number | null;
+  beforeWeeks: number;
+  afterWeeks: number;
+  beforeSeries: number[];
+  afterSeries: number[];
+  mannWhitneyU: number;
+  mannWhitneyP: number;
+  rankBiserial: number;
+  permutationP: number;
 };
 
 export type EvolutionReport = {
   quarters: QuarterPoint[];
   changePoint: ChangePoint | null;
-  momentum: { h1: number; h2: number; ratio: number } | null;
+  momentum: {
+    h1: number;
+    h2: number;
+    /** Second-half total divided by first-half total. */
+    ratio: number;
+    h1Days: number;
+    h2Days: number;
+    h1Daily: number;
+    h2Daily: number;
+    /** Second-half daily rate divided by first-half daily rate. Fair when the second half is still open. */
+    rateRatio: number;
+  } | null;
   evidence: InsightEvidence | null;
 };
 
@@ -98,6 +177,15 @@ export type ProjectClass =
   | "revisit"
   | "mixed";
 
+export type RepoLifeStatus =
+  | "active"
+  | "maintained"
+  | "revived"
+  | "abandoned"
+  | "short-lived"
+  | "committed"
+  | "nascent";
+
 export type GalaxyRepo = {
   name: string;
   fullName: string;
@@ -107,8 +195,36 @@ export type GalaxyRepo = {
   stars: number;
   ageYears: number;
   launchedThisYear: boolean;
+  /** True only when a prior push proves a dormancy of at least 180 days before a push this year. */
   revived: boolean;
   pushedThisYear: boolean;
+  status: RepoLifeStatus;
+  dormantDays: number | null;
+};
+
+export type RepoLifecycle = {
+  /** Kaplan–Meier median days from creation until abandonment. Null when the curve stays above 0.5. */
+  medianActiveLifespanDays: number | null;
+  censoredRepos: number;
+  eventRepos: number;
+  revivals: { fullName: string; dormantDays: number }[];
+  shortLived: string[];
+  nascent: string[];
+  /** Sustained launches / eligible launches. Null when nothing has been observable for 30 days. */
+  commitmentRatio: number | null;
+  eligibleLaunches: number;
+  sustainedLaunches: number;
+  rightCensoredLaunches: number;
+};
+
+export type WorkMix = {
+  basis: "commits" | null;
+  shannonEntropy: number | null;
+  /** exp(H), the effective number of repositories. 1 means all work is in one repo. */
+  effectiveRepos: number | null;
+  flagshipShare: number | null;
+  /** 1 - Herfindahl. 0 is a single repository, higher means the work is fragmented. */
+  switchingIndex: number | null;
 };
 
 export type ProjectReport = {
@@ -122,6 +238,8 @@ export type ProjectReport = {
   reposPushedThisYear: number;
   launchBurst: { month: string; count: number } | null;
   galaxy: GalaxyRepo[];
+  lifecycle: RepoLifecycle;
+  workMix: WorkMix;
   evidence: InsightEvidence | null;
 };
 
@@ -151,11 +269,23 @@ export type YoyDelta = {
   current: number;
   previous: number;
   delta: number;
+  /** Signed percent vs the comparison window. Null when the previous value is 0. */
+  percent: number | null;
 };
+
+export type YoyComparison = "aligned-window" | "full-year";
 
 export type YoyReport = {
   available: boolean;
   previousYear: number;
+  comparison: YoyComparison | null;
+  window: {
+    currentFrom: string;
+    currentTo: string;
+    previousFrom: string;
+    previousTo: string;
+    note: string;
+  } | null;
   deltas: YoyDelta[];
   previousWeeks: number[] | null;
   languageShift: { gained: string[]; lost: string[] } | null;
@@ -163,11 +293,11 @@ export type YoyReport = {
 };
 
 export type FingerprintAxis =
-  | "consistency"
+  | "cadence"
   | "intensity"
-  | "diversity"
+  | "breadth"
   | "collaboration"
-  | "persistence"
+  | "longevity"
   | "exploration"
   | "focus"
   | "momentum";

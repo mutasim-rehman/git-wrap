@@ -1,16 +1,46 @@
 import type { ContributionDay, RepoSummary } from "@/lib/types";
 import { computeRhythm } from "@/lib/wrap/rhythm";
-import type { YoyReport } from "./types";
+import { round1 } from "./stats";
+import type { YoyDelta, YoyReport } from "./types";
 import { weeklySeries } from "./weeks";
 
-function languagesOf(repos: RepoSummary[], year: number): string[] {
+function monthDay(iso: string): string {
+  return iso.slice(5, 10);
+}
+
+function sumCounts(days: ContributionDay[]): number {
+  return days.reduce((total, day) => total + day.count, 0);
+}
+
+function extremeDate(days: ContributionDay[], which: "min" | "max"): string {
+  return days.reduce(
+    (best, day) => (which === "min" ? (day.date < best ? day.date : best) : day.date > best ? day.date : best),
+    days[0]?.date ?? "",
+  );
+}
+
+function languagesOf(repos: RepoSummary[], year: number, cutoff: string | null): string[] {
   return [
     ...new Set(
       repos
-        .filter((repo) => !repo.fork && repo.createdAt.startsWith(String(year)) && repo.language)
+        .filter((repo) => {
+          if (repo.fork || !repo.language || !repo.createdAt.startsWith(String(year))) return false;
+          if (cutoff && monthDay(repo.createdAt) > cutoff) return false;
+          return true;
+        })
         .map((repo) => repo.language as string),
     ),
   ];
+}
+
+function delta(metric: string, current: number, previous: number): YoyDelta {
+  return {
+    metric,
+    current,
+    previous,
+    delta: current - previous,
+    percent: previous > 0 ? round1(((current - previous) / previous) * 100) : null,
+  };
 }
 
 export function analyzeYoy(input: {
@@ -24,54 +54,59 @@ export function analyzeYoy(input: {
   const unavailable: YoyReport = {
     available: false,
     previousYear,
+    comparison: null,
+    window: null,
     deltas: [],
     previousWeeks: null,
     languageShift: null,
     evidence: null,
   };
-  if (!input.previousDays?.length || input.previousTotal == null) return unavailable;
 
-  const currentTotal = input.currentDays.reduce((sum, day) => sum + day.count, 0);
-  if (currentTotal <= 0 && input.previousTotal <= 0) return unavailable;
+  const current = input.currentDays.filter((day) => day.date.startsWith(String(input.year)));
+  const previous = (input.previousDays ?? []).filter((day) => day.date.startsWith(String(previousYear)));
+  if (!current.length || !previous.length) return unavailable;
 
-  const currentRhythm = computeRhythm(input.currentDays);
-  const previousRhythm = computeRhythm(input.previousDays);
+  const currentFrom = extremeDate(current, "min");
+  const currentTo = extremeDate(current, "max");
+  const cutoff = monthDay(currentTo);
+  const previousMax = extremeDate(previous, "max");
+  const aligned = monthDay(previousMax) >= cutoff;
+
+  const currentSlice = current.filter((day) => monthDay(day.date) <= cutoff);
+  const previousSlice = aligned
+    ? previous.filter((day) => monthDay(day.date) <= cutoff)
+    : previous;
+  const currentTotal = sumCounts(currentSlice);
+  const previousWindowTotal = sumCounts(previousSlice);
+  if (currentTotal <= 0 && previousWindowTotal <= 0) return unavailable;
+
+  const comparison = aligned ? "aligned-window" : "full-year";
+  const previousFrom = extremeDate(previousSlice, "min");
+  const previousTo = extremeDate(previousSlice, "max");
+  const note = aligned
+    ? `Matched window: ${input.year} ${currentFrom} through ${currentTo} against ${previousYear} ${previousFrom} through ${previousTo}. Totals are sums of those days, not the prior full-year headline.`
+    : `Only full-year totals exist for the overlap. Prior-year days end ${previousMax}, which is before the current cutoff ${currentTo}, so this comparison is not apples-to-apples and should not be read as a year-to-date change.`;
+
+  const currentRhythm = computeRhythm(currentSlice);
+  const previousRhythm = computeRhythm(previousSlice);
   const currentNew = input.repos.filter(
-    (repo) => !repo.fork && repo.createdAt.startsWith(String(input.year)),
+    (repo) => !repo.fork && repo.createdAt.startsWith(String(input.year)) && monthDay(repo.createdAt) <= cutoff,
   ).length;
-  const previousNew = input.repos.filter(
-    (repo) => !repo.fork && repo.createdAt.startsWith(String(previousYear)),
-  ).length;
+  const previousNew = input.repos.filter((repo) => {
+    if (repo.fork || !repo.createdAt.startsWith(String(previousYear))) return false;
+    if (aligned && monthDay(repo.createdAt) > cutoff) return false;
+    return true;
+  }).length;
 
   const deltas = [
-    {
-      metric: "Contributions",
-      current: currentTotal,
-      previous: input.previousTotal,
-      delta: currentTotal - input.previousTotal,
-    },
-    {
-      metric: "Active days",
-      current: currentRhythm?.activeDays ?? 0,
-      previous: previousRhythm?.activeDays ?? 0,
-      delta: (currentRhythm?.activeDays ?? 0) - (previousRhythm?.activeDays ?? 0),
-    },
-    {
-      metric: "Longest streak",
-      current: currentRhythm?.longestStreak ?? 0,
-      previous: previousRhythm?.longestStreak ?? 0,
-      delta: (currentRhythm?.longestStreak ?? 0) - (previousRhythm?.longestStreak ?? 0),
-    },
-    {
-      metric: "New original repos",
-      current: currentNew,
-      previous: previousNew,
-      delta: currentNew - previousNew,
-    },
+    delta("Contributions", currentTotal, previousWindowTotal),
+    delta("Active days", currentRhythm?.activeDays ?? 0, previousRhythm?.activeDays ?? 0),
+    delta("Longest streak", currentRhythm?.longestStreak ?? 0, previousRhythm?.longestStreak ?? 0),
+    delta("New original repos", currentNew, previousNew),
   ];
 
-  const currentLangs = languagesOf(input.repos, input.year);
-  const previousLangs = languagesOf(input.repos, previousYear);
+  const currentLangs = languagesOf(input.repos, input.year, cutoff);
+  const previousLangs = languagesOf(input.repos, previousYear, aligned ? cutoff : null);
   const languageShift =
     currentLangs.length >= 2 && previousLangs.length >= 2
       ? {
@@ -80,21 +115,26 @@ export function analyzeYoy(input: {
         }
       : null;
 
+  const expected = aligned ? currentSlice.length : Math.max(currentSlice.length, previousSlice.length);
+  const dataCoverage = expected > 0 ? Math.min(currentSlice.length, previousSlice.length) / expected : 0;
+
   return {
     available: true,
     previousYear,
+    comparison,
+    window: { currentFrom, currentTo, previousFrom, previousTo, note },
     deltas,
-    previousWeeks: weeklySeries(input.previousDays).map((week) => week.count),
+    previousWeeks: weeklySeries(previousSlice).map((week) => week.count),
     languageShift,
     evidence: {
-      method:
-        "Prior-year contributions come from the same calendar source as the selected year. New-repository counts use creation dates on the fetched repository list. Language shift compares primary languages of original repositories created in each year, and only when each year has at least two such languages.",
-      sampleSize: input.previousDays.length,
-      dataCoverage: Math.min(1, input.previousDays.length / 365),
-      confidence: input.previousDays.length >= 360 ? "high" : "medium",
-      observation: `Contributions moved from ${input.previousTotal} in ${previousYear} to ${currentTotal} in ${input.year}.`,
-      interpretation:
-        "These are year-over-year differences in verified counts. They are not a ranking against other developers.",
+      method: `${note} New-repository counts use creation dates inside the same month-day cutoff when the windows align. Language shift compares primary languages of original repositories created in each window, and only when each window has at least two such languages. The prior full-year total argument is ignored once daily counts exist.`,
+      sampleSize: previousSlice.length,
+      dataCoverage,
+      confidence: !aligned ? "low" : previousSlice.length >= 300 && currentSlice.length >= 300 ? "high" : "medium",
+      observation: `Contributions moved from ${previousWindowTotal} to ${currentTotal} (${deltas[0].percent == null ? "n/a" : `${deltas[0].percent > 0 ? "+" : ""}${deltas[0].percent}%`}) using a ${comparison === "aligned-window" ? "matched" : "full-year"} comparison.`,
+      interpretation: aligned
+        ? "These are year-over-year differences on the same calendar window. They are not a ranking against other developers."
+        : "The windows do not match, so the difference mixes a partial year with a longer prior year.",
     },
   };
 }

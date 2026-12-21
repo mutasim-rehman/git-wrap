@@ -101,9 +101,24 @@ describe("evolution", () => {
 describe("projects and collaboration", () => {
   it("classifies a revisit builder and ignores forks", () => {
     const repos = [
-      repo({ name: "old-a", createdAt: "2020-01-01T00:00:00Z", pushedAt: "2026-03-01T00:00:00Z" }),
-      repo({ name: "old-b", createdAt: "2021-01-01T00:00:00Z", pushedAt: "2026-04-01T00:00:00Z" }),
-      repo({ name: "old-c", createdAt: "2019-01-01T00:00:00Z", pushedAt: "2026-05-01T00:00:00Z" }),
+      repo({
+        name: "old-a",
+        createdAt: "2020-01-01T00:00:00Z",
+        pushedAt: "2026-03-01T00:00:00Z",
+        previousPushAt: "2024-01-01T00:00:00Z",
+      }),
+      repo({
+        name: "old-b",
+        createdAt: "2021-01-01T00:00:00Z",
+        pushedAt: "2026-04-01T00:00:00Z",
+        previousPushAt: "2024-06-01T00:00:00Z",
+      }),
+      repo({
+        name: "old-c",
+        createdAt: "2019-01-01T00:00:00Z",
+        pushedAt: "2026-05-01T00:00:00Z",
+        previousPushAt: "2023-01-01T00:00:00Z",
+      }),
       repo({ name: "forked", fork: true, createdAt: "2026-01-01T00:00:00Z" }),
     ];
     const report = analyzeProjects({

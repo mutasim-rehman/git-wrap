@@ -1,5 +1,7 @@
 import type { ContributionDay } from "@/lib/types";
+import { noteApiCall } from "./budget";
 import { GitHubNotFoundError, GitHubUpstreamError } from "./errors";
+import { assertGitHubUrl } from "./http";
 
 export type CalendarResult = {
   total: number;
@@ -82,7 +84,10 @@ export async function fetchPublicCalendar(
   fromDate: string,
   toDate: string,
 ): Promise<CalendarResult> {
-  const url = `https://github.com/users/${encodeURIComponent(username)}/contributions?from=${fromDate}&to=${toDate}`;
+  const url = assertGitHubUrl(
+    `https://github.com/users/${encodeURIComponent(username)}/contributions?from=${fromDate}&to=${toDate}`,
+  ).toString();
+  noteApiCall("calendar");
   let response: Response;
   try {
     response = await fetch(url, {

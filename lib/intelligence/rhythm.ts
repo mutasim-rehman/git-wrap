@@ -1,13 +1,14 @@
-import { weekdayName } from "@/lib/format";
+import { monthName, weekdayName } from "@/lib/format";
 import type { ContributionDay } from "@/lib/types";
 import {
   coefficientOfVariation,
   gini,
+  mannWhitney,
   median,
   modifiedZ,
   round1,
 } from "./stats";
-import type { Anomaly, Comeback, InsightEvidence, RhythmPattern, RhythmReport } from "./types";
+import type { Anomaly, Comeback, InsightEvidence, PersonalDeviation, RhythmPattern, RhythmReport } from "./types";
 import { coverage, weeklySeries } from "./weeks";
 
 const MIN_WEEKS = 12;
@@ -84,6 +85,8 @@ export function analyzeRhythm(
     anomalies: [],
     peakWeekMultiple: null,
     comeback: null,
+    baselines: [],
+    baselineAnomaly: null,
     evidence: null,
   };
 
@@ -136,6 +139,12 @@ export function analyzeRhythm(
   const peakWeekMultiple =
     activeWeekMedian > 0 ? round1(peakWeek / activeWeekMedian) : null;
 
+  const baselines = personalBaselines(days, total);
+  const baselineAnomaly =
+    baselines
+      .filter((item) => item.pValue != null && item.pValue <= 0.05 && Math.abs(item.liftPercent) >= 40)
+      .sort((a, b) => Math.abs(b.liftPercent) - Math.abs(a.liftPercent))[0] ?? null;
+
   const evidence: InsightEvidence = {
     method:
       "Weekly totals from the contribution calendar. Gini and coefficient of variation use every observed week, including zeros. Anomalies use the modified Z-score with median absolute deviation; a week or day is flagged only above 3.5.",
@@ -170,6 +179,60 @@ export function analyzeRhythm(
     anomalies: anomalies.slice(0, 8),
     peakWeekMultiple,
     comeback: findComeback(days, weeks),
+    baselines,
+    baselineAnomaly,
     evidence,
   };
+}
+
+function personalBaselines(days: ContributionDay[], total: number): PersonalDeviation[] {
+  if (!days.length || total <= 0) return [];
+  const overall = total / days.length;
+  const found: PersonalDeviation[] = [];
+  for (let weekday = 0; weekday < 7; weekday += 1) {
+    const mine = days.filter((day) => new Date(`${day.date}T00:00:00Z`).getUTCDay() === weekday);
+    const others = days.filter((day) => new Date(`${day.date}T00:00:00Z`).getUTCDay() !== weekday);
+    if (mine.length < 8) continue;
+    const mean = mine.reduce((sum, day) => sum + day.count, 0) / mine.length;
+    const test = mannWhitney(
+      others.map((day) => day.count),
+      mine.map((day) => day.count),
+    );
+    found.push({
+      kind: "weekday",
+      label: weekdayName(weekday),
+      mean: round1(mean),
+      baseline: round1(overall),
+      liftPercent: overall > 0 ? round1(((mean - overall) / overall) * 100) : 0,
+      samples: mine.length,
+      pValue: test?.p ?? null,
+    });
+  }
+
+  const byMonth = new Map<number, ContributionDay[]>();
+  for (const day of days) {
+    const month = Number(day.date.slice(5, 7)) - 1;
+    const list = byMonth.get(month) ?? [];
+    list.push(day);
+    byMonth.set(month, list);
+  }
+  for (const [month, mine] of byMonth) {
+    if (mine.length < 20) continue;
+    const others = days.filter((day) => Number(day.date.slice(5, 7)) - 1 !== month);
+    const mean = mine.reduce((sum, day) => sum + day.count, 0) / mine.length;
+    const test = mannWhitney(
+      others.map((day) => day.count),
+      mine.map((day) => day.count),
+    );
+    found.push({
+      kind: "month",
+      label: monthName(month),
+      mean: round1(mean),
+      baseline: round1(overall),
+      liftPercent: overall > 0 ? round1(((mean - overall) / overall) * 100) : 0,
+      samples: mine.length,
+      pValue: test?.p ?? null,
+    });
+  }
+  return found;
 }

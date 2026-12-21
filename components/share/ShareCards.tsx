@@ -7,11 +7,11 @@ import { monthlyTotals } from "@/lib/wrap/series";
 import type { FingerprintAxis } from "@/lib/intelligence/types";
 
 const GLYPH_AXES: FingerprintAxis[] = [
-  "consistency",
+  "cadence",
   "intensity",
-  "diversity",
+  "breadth",
   "collaboration",
-  "persistence",
+  "longevity",
   "exploration",
   "focus",
   "momentum",

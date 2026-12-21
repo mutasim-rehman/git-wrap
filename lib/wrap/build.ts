@@ -1,5 +1,6 @@
-import { cacheGet, cacheSet, WRAP_TTL_MS } from "@/lib/cache";
+import { cacheGet, cacheSet, singleflight, WRAP_TTL_MS } from "@/lib/cache";
 import { tenureLabel } from "@/lib/format";
+import { createBudget, runWithBudget } from "@/lib/github/budget";
 import { fetchPublicCalendar } from "@/lib/github/calendar";
 import {
   GitHubNotFoundError,
@@ -11,8 +12,8 @@ import { runIntelligence } from "@/lib/intelligence";
 import type { RepoCommitWeight } from "@/lib/intelligence/projectDna";
 import { fetchProfile, fetchRepos } from "@/lib/github/rest";
 import { fetchSearchCollaboration } from "@/lib/github/search";
-import type { DataMode, RepoSummary, WrapData } from "@/lib/types";
-import { yearRange } from "@/lib/validate";
+import type { DataMode, RepoSummary, WrapData, WrapDiagnostics } from "@/lib/types";
+import { isValidUsername, SUPPORTED_YEARS, yearRange } from "@/lib/validate";
 import { computeLanguages } from "./languages";
 import { computeRhythm } from "./rhythm";
 
@@ -32,7 +33,62 @@ function inYear(iso: string, year: number): boolean {
   return iso.startsWith(String(year));
 }
 
+function cacheKeyFor(input: BuildWrapInput, dataMode: DataMode, viewingSelf: boolean): string {
+  return `wrap:v3:${input.username.toLowerCase()}:${input.year}:${dataMode}:${viewingSelf ? "self" : "other"}`;
+}
+
+function withCacheDiagnostics(wrap: WrapData, cache: WrapDiagnostics["cache"]): WrapData {
+  return {
+    ...wrap,
+    diagnostics: {
+      durationMs: 0,
+      apiCalls: 0,
+      searchCalls: 0,
+      cache,
+    },
+  };
+}
+
 export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
+  if (
+    !isValidUsername(input.username) ||
+    !SUPPORTED_YEARS.includes(input.year as (typeof SUPPORTED_YEARS)[number])
+  ) {
+    throw new GitHubUpstreamError("Invalid wrap request", 400);
+  }
+  const viewingSelf =
+    Boolean(input.oauthToken) &&
+    input.oauthLogin?.toLowerCase() === input.username.toLowerCase();
+  const token = viewingSelf ? input.oauthToken : input.serverToken;
+  const dataMode: DataMode = viewingSelf ? "oauth" : token ? "token" : "public";
+  const key = cacheKeyFor(input, dataMode, viewingSelf);
+  const cached = cacheGet<WrapData>(key);
+  if (cached?.state === "fresh") return withCacheDiagnostics(cached.value, "hit");
+  if (cached?.state === "stale") {
+    void singleflight(key, () => produceWrap(input, key)).catch(() => undefined);
+    return withCacheDiagnostics(cached.value, "revalidating");
+  }
+  return singleflight(key, () => produceWrap(input, key));
+}
+
+async function produceWrap(input: BuildWrapInput, cacheKey: string): Promise<WrapData> {
+  const budget = createBudget();
+  const started = performance.now();
+  return runWithBudget(budget, async () => {
+    const wrap = await produceWrapInner(input);
+    const diagnostics: WrapDiagnostics = {
+      durationMs: Math.round(performance.now() - started),
+      apiCalls: budget.apiCalls,
+      searchCalls: budget.searchCalls,
+      cache: "miss",
+    };
+    const stored = { ...wrap, diagnostics };
+    cacheSet(cacheKey, stored, WRAP_TTL_MS);
+    return stored;
+  });
+}
+
+async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
   const username = input.username;
   const year = input.year;
   const viewingSelf =
@@ -40,9 +96,6 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     input.oauthLogin?.toLowerCase() === username.toLowerCase();
   const token = viewingSelf ? input.oauthToken : input.serverToken;
   const dataMode: DataMode = viewingSelf ? "oauth" : token ? "token" : "public";
-  const cacheKey = `wrap:v2:${username.toLowerCase()}:${year}:${dataMode}:${viewingSelf ? "self" : "other"}`;
-  const cached = cacheGet<WrapData>(cacheKey);
-  if (cached) return cached;
 
   const range = yearRange(year);
   const auth = token ? { token } : undefined;
@@ -61,6 +114,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
   let repos: RepoSummary[] = [];
   let reposTruncated = false;
   let commitWeights: RepoCommitWeight[] | null = null;
+  let graphExternal: { repo: string; author: string | null }[] = [];
 
   if (token) {
     try {
@@ -82,6 +136,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
       repos = graph.repos;
       reposTruncated = graph.repoTotal > graph.repos.length;
       commitWeights = graph.commitWeights;
+      graphExternal = graph.externalHits;
     } catch (error) {
       if (error instanceof GitHubRateLimitError || error instanceof GitHubNotFoundError) {
         throw error;
@@ -106,7 +161,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     repos = repoResult.repos;
     reposTruncated = repoResult.truncated;
     limitations.push(
-      "Commit, issue, pull request, and review totals from GraphQL need a server GITHUB_TOKEN or GitHub sign-in. Public mode uses the contribution calendar plus Search API counts.",
+      "Commit totals need a server GITHUB_TOKEN or GitHub sign-in. Public mode uses the contribution calendar and at most two Search requests.",
     );
   }
 
@@ -138,7 +193,21 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
   let collabSource: WrapData["collaboration"]["source"] =
     contributionSource === "graphql" ? "graphql" : "search";
 
-  try {
+  if (contributionSource === "graphql") {
+    search = {
+      pullRequests,
+      mergedPullRequests: null,
+      issues,
+      reviews,
+      externalPullRequests: null,
+      externalRepos: graphExternal.map((hit) => hit.repo),
+      externalHits: graphExternal,
+    };
+    collabSource = "graphql";
+    limitations.push(
+      "External repositories come from the contribution collection in the same GraphQL request. Search was not called.",
+    );
+  } else {
     const searched = await fetchSearchCollaboration(
       profile.login,
       year,
@@ -147,26 +216,29 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
       auth,
     );
     search = {
-      pullRequests: pullRequests ?? searched.pullRequests,
-      mergedPullRequests: searched.mergedPullRequests,
-      issues: issues ?? searched.issues,
-      reviews: reviews ?? searched.reviews,
+      pullRequests: searched.pullRequests,
+      mergedPullRequests: null,
+      issues: null,
+      reviews: null,
       externalPullRequests: searched.externalPullRequests,
       externalRepos: searched.externalRepos,
       externalHits: searched.externalHits,
     };
-    if (contributionSource !== "graphql") {
-      pullRequests = searched.pullRequests;
-      issues = searched.issues;
-      reviews = searched.reviews;
-      collabSource = "search";
+    pullRequests = searched.pullRequests;
+    issues = null;
+    reviews = null;
+    collabSource = searched.failures.length && searched.pullRequests == null && searched.externalHits.length === 0
+      ? "unavailable"
+      : "search";
+    if (searched.failures.length) {
+      limitations.push(
+        "Some Search requests failed and were skipped. Issue, review, and merged counts are omitted so a wrap stays within two Search calls.",
+      );
+    } else {
+      limitations.push(
+        "Public mode uses two Search requests: pull request total and external pull requests. Issue, review, and merged counts are omitted.",
+      );
     }
-  } catch (error) {
-    if (error instanceof GitHubRateLimitError) throw error;
-    limitations.push(
-      "Pull request search counts could not be loaded; collaboration slides use only metrics that were verified.",
-    );
-    collabSource = contributionSource === "graphql" ? "graphql" : "unavailable";
   }
 
   const originals = originalRepos(repos);
@@ -275,7 +347,7 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     previousTotal,
   });
 
-  const wrap: WrapData = {
+  return {
     ...draft,
     limitations,
     achievements: intelligence.achievements,
@@ -283,9 +355,6 @@ export async function buildWrap(input: BuildWrapInput): Promise<WrapData> {
     intelligence: intelligence.report,
     slides: emptyYear ? ["opening", "empty", "finale"] : intelligence.slides,
   };
-
-  cacheSet(cacheKey, wrap, WRAP_TTL_MS);
-  return wrap;
 }
 
 export function wrapErrorFromUnknown(error: unknown): {
@@ -308,6 +377,15 @@ export function wrapErrorFromUnknown(error: unknown): {
         code: "rate_limited",
         message: "GitHub rate-limited this request. Try again after the reset time.",
         resetAt: error.resetAt.toISOString(),
+      },
+    };
+  }
+  if (error instanceof GitHubUpstreamError && error.status === 400) {
+    return {
+      status: 400,
+      body: {
+        code: "invalid_username",
+        message: "Enter a valid GitHub username.",
       },
     };
   }

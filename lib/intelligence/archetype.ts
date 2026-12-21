@@ -3,11 +3,11 @@ import { dominantAxes } from "./fingerprint";
 import type { Fingerprint, ProjectReport, RhythmReport } from "./types";
 
 const AXIS_LABEL: Record<string, string> = {
-  consistency: "Consistency",
+  cadence: "Cadence",
   intensity: "Intensity",
-  diversity: "Diversity",
+  breadth: "Breadth",
   collaboration: "Collaboration",
-  persistence: "Persistence",
+  longevity: "Longevity",
   exploration: "Exploration",
   focus: "Focus",
   momentum: "Momentum",
@@ -62,7 +62,7 @@ export function archetypeFromFingerprint(input: {
     };
   }
 
-  if (axes.collaboration >= 60 && axes.collaboration >= axes.consistency) {
+  if (axes.collaboration >= 60 && axes.collaboration >= axes.cadence) {
     return {
       id: "open-source-bridge",
       title: "Open Source Bridge",
@@ -92,7 +92,7 @@ export function archetypeFromFingerprint(input: {
     };
   }
 
-  if (rhythm.pattern === "steady" && axes.consistency >= 60) {
+  if (rhythm.pattern === "steady" && axes.cadence >= 60) {
     return {
       id: "steady-craft",
       title: "Steady Craft",
@@ -122,12 +122,12 @@ export function archetypeFromFingerprint(input: {
     };
   }
 
-  if (axes.diversity >= 70) {
+  if (axes.breadth >= 70) {
     return {
       id: "wide-palette",
       title: "Wide Palette",
       tagline: "The repository languages were spread out.",
-      rationale: fingerprint.evidence.diversity,
+      rationale: fingerprint.evidence.breadth,
       signals,
     };
   }

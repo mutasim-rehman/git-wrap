@@ -135,7 +135,12 @@ export function WrapExperience({
             GitWrap
           </Link>
           <div className="flex gap-3 font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">
-            <button type="button" onClick={() => setPaused((value) => !value)}>
+            <button
+              type="button"
+              aria-pressed={paused}
+              aria-label={paused ? "Play story" : "Pause story"}
+              onClick={() => setPaused((value) => !value)}
+            >
               {paused ? "Play" : "Pause"}
             </button>
             <button type="button" onClick={() => go(slides.length - 1)}>

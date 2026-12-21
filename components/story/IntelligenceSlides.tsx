@@ -3,18 +3,10 @@
 import { useMemo, useState } from "react";
 import type { SlideId, WrapData } from "@/lib/types";
 import type { FingerprintAxis } from "@/lib/intelligence/types";
+import { FINGERPRINT_AXES, FINGERPRINT_GUIDE } from "@/lib/intelligence/fingerprint";
 import { Evidence } from "./Evidence";
 
-const AXES: FingerprintAxis[] = [
-  "consistency",
-  "intensity",
-  "diversity",
-  "collaboration",
-  "persistence",
-  "exploration",
-  "focus",
-  "momentum",
-];
+const AXES: FingerprintAxis[] = FINGERPRINT_AXES;
 
 function Kicker({ children }: { children: React.ReactNode }) {
   return (
@@ -43,7 +35,12 @@ export function FingerprintGlyph({
   });
   const rings = [0.33, 0.66, 1];
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full" role="img" aria-label="Developer fingerprint">
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      className="h-full w-full"
+      role="img"
+      aria-label={`Developer fingerprint: ${AXES.map((axis) => `${FINGERPRINT_GUIDE[axis].label} ${axes[axis]}`).join(", ")}`}
+    >
       {rings.map((ring) => (
         <polygon
           key={ring}
@@ -58,30 +55,20 @@ export function FingerprintGlyph({
       ))}
       {AXES.map((axis, index) => {
         const angle = -Math.PI / 2 + (index * 2 * Math.PI) / AXES.length;
-        const x = cx + Math.cos(angle) * (radius + 28);
-        const y = cy + Math.sin(angle) * (radius + 28);
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
         return (
-          <text
+          <line
             key={axis}
-            x={x}
-            y={y}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fill={stroke}
-            fontSize={size < 180 ? 8 : 9}
-            fontFamily="IBM Plex Mono, monospace"
+            x1={cx}
+            y1={cy}
+            x2={x}
+            y2={y}
+            stroke={stroke}
+            strokeOpacity={0.2}
           >
-            {{
-              consistency: "weeks",
-              intensity: "days",
-              diversity: "langs",
-              collaboration: "collab",
-              persistence: "streak",
-              exploration: "launch",
-              focus: "focus",
-              momentum: "half",
-            }[axis]}
-          </text>
+            <title>{`${FINGERPRINT_GUIDE[axis].label}: ${axes[axis]}. ${FINGERPRINT_GUIDE[axis].tooltip}`}</title>
+          </line>
         );
       })}
       <polygon
@@ -190,13 +177,23 @@ function Galaxy({ data }: { data: WrapData }) {
               cx={x}
               cy={y}
               r={r}
+              role="button"
+              tabIndex={0}
+              aria-label={`${repo.fullName}, ${repo.status}`}
               fill={repo.launchedThisYear ? "#d6ff3f" : repo.revived ? "#ff4a2a" : "currentColor"}
               onClick={(event) => {
                 event.stopPropagation();
                 setActive(repo.fullName);
               }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setActive(repo.fullName);
+                }
+              }}
             >
-              <title>{repo.fullName}</title>
+              <title>{`${repo.fullName}. ${repo.status}`}</title>
             </circle>
           );
         })}
@@ -235,7 +232,12 @@ function Constellation({ data }: { data: WrapData }) {
   const byId = new Map(layout.map((node) => [node.id, node]));
   return (
     <div className="relative z-20">
-      <svg viewBox="0 0 640 280" className="h-72 w-full" role="img" aria-label="Collaboration constellation">
+      <svg
+        viewBox="0 0 640 280"
+        className="h-72 w-full"
+        role="img"
+        aria-label={`Collaboration constellation: ${graph.nodes.map((node) => node.label).join(", ")}`}
+      >
         {graph.edges.map((edge) => {
           const from = byId.get(edge.from);
           const to = byId.get(edge.to);
@@ -302,9 +304,11 @@ export function IntelligenceSlide({ id, data }: { id: SlideId; data: WrapData })
       <div className="flex h-full flex-col">
         <Kicker>Evolution</Kicker>
         <h2 className="mt-3 text-balance font-display text-[clamp(2rem,8vw,3rem)] font-extrabold leading-none">
-          {point
-            ? `Pace shifted the week of ${point.date}.`
-            : "Four quarters, one year."}
+          {point?.percentLift != null
+            ? `${point.percentLift > 0 ? "+" : ""}${Math.round(point.percentLift)}% weekly pace from ${point.date}.`
+            : point
+              ? `Pace shifted the week of ${point.date}.`
+              : "Four quarters, one year."}
         </h2>
         {point ? (
           <p className="mt-3 font-serif text-xl italic">
@@ -315,12 +319,17 @@ export function IntelligenceSlide({ id, data }: { id: SlideId; data: WrapData })
           <EvolutionChart data={data} />
         </div>
         {intel.yoy.available ? (
-          <p className="mt-4 font-mono text-xs leading-5">
+          <p className="mt-4 font-mono text-sm leading-6">
             {intel.yoy.deltas
               .slice(0, 3)
-              .map((delta) => `${delta.metric}: ${delta.delta > 0 ? "+" : ""}${delta.delta}`)
+              .map((delta) => {
+                const percent = delta.percent == null ? "" : ` (${delta.percent > 0 ? "+" : ""}${Math.round(delta.percent)}%)`;
+                return `${delta.metric}: ${delta.delta > 0 ? "+" : ""}${delta.delta}${percent}`;
+              })
               .join(" · ")}{" "}
-            vs {intel.yoy.previousYear}
+            {intel.yoy.comparison === "aligned-window"
+              ? `vs the same window of ${intel.yoy.previousYear}`
+              : `vs full-year ${intel.yoy.previousYear} (not a matched window)`}
           </p>
         ) : null}
         <Evidence evidence={intel.evolution.evidence ?? intel.yoy.evidence} />
@@ -369,10 +378,18 @@ export function IntelligenceSlide({ id, data }: { id: SlideId; data: WrapData })
           {data.archetype.title}
         </h2>
         <p className="mt-2 font-serif text-lg italic">{data.archetype.tagline}</p>
-        <div className="mx-auto mt-2 h-72 w-72 sm:h-80 sm:w-80">
+        <div className="mx-auto mt-2 h-56 w-56 sm:h-64 sm:w-64">
           <FingerprintGlyph axes={intel.fingerprint.axes} />
         </div>
-        <p className="font-mono text-[11px] leading-5 opacity-80">{data.archetype.rationale}</p>
+        <ul className="mx-auto mt-3 grid w-full max-w-md grid-cols-2 gap-x-4 gap-y-1">
+          {AXES.map((axis) => (
+            <li key={axis} className="font-mono text-xs leading-5" title={FINGERPRINT_GUIDE[axis].tooltip}>
+              <span className="opacity-70">{FINGERPRINT_GUIDE[axis].label}</span>
+              <span className="ml-2 font-semibold">{intel.fingerprint.axes[axis]}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 font-mono text-xs leading-5 opacity-80">{data.archetype.rationale}</p>
         <Evidence
           evidence={{
             method: "Each axis is scaled from 0 to 100 using only this developer's own counts. No comparison with other GitHub users is used.",
@@ -394,9 +411,9 @@ export function IntelligenceSlide({ id, data }: { id: SlideId; data: WrapData })
       <Kicker>What stood out</Kicker>
       <div>
         <h2 className="text-balance font-display text-[clamp(2rem,8vw,3.2rem)] font-extrabold leading-[0.95]">
-          {insight?.headline ?? "The verified record is the story."}
+          {insight?.discovery ?? insight?.headline ?? "The verified record is the story."}
         </h2>
-        <p className="mt-4 max-w-md font-serif text-xl italic">{insight?.interpretation}</p>
+        <p className="mt-4 max-w-md font-serif text-xl italic">{insight?.whyItMatters ?? insight?.interpretation}</p>
       </div>
       <Evidence evidence={insight} />
     </div>

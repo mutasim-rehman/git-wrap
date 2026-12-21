@@ -105,18 +105,24 @@ export function Landing() {
             onSubmit={onSubmit}
             className="mt-10 border border-bone/15 bg-ink/80 p-5 backdrop-blur-sm sm:p-7 lg:mt-0"
           >
-            <label className="font-mono text-[11px] uppercase tracking-[0.22em] text-muted">
+            <label htmlFor="github-username" className="font-mono text-[11px] uppercase tracking-[0.22em] text-muted">
               GitHub username
             </label>
             <div className="mt-3 flex items-center border-b border-bone/30 pb-2">
-              <span className="font-mono text-xl text-acid">@</span>
+              <span className="font-mono text-xl text-acid" aria-hidden>
+                @
+              </span>
               <input
+                id="github-username"
+                name="username"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 placeholder="your-login"
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
+                autoComplete="username"
+                aria-describedby={error ? "wrap-error" : undefined}
                 className="w-full bg-transparent px-2 font-display text-2xl text-bone outline-none placeholder:text-bone/25"
               />
             </div>
@@ -130,6 +136,7 @@ export function Landing() {
                   <button
                     key={option}
                     type="button"
+                    aria-pressed={year === option}
                     onClick={() => setYear(option)}
                     className={`min-w-16 border px-3 py-2 font-mono text-sm ${
                       year === option
@@ -144,7 +151,9 @@ export function Landing() {
             </div>
 
             {error ? (
-              <p className="mt-4 font-mono text-sm text-vermilion">{error}</p>
+              <p id="wrap-error" role="alert" className="mt-4 font-mono text-sm text-vermilion">
+                {error}
+              </p>
             ) : null}
 
             <button
@@ -173,6 +182,7 @@ export function Landing() {
                 <button
                   key={example}
                   type="button"
+                  aria-label={`Unwrap ${example}`}
                   onClick={() => go(example)}
                   className="border border-bone/15 px-2.5 py-1 font-mono text-[11px] text-bone/70"
                 >

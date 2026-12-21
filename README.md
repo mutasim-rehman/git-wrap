@@ -19,15 +19,15 @@ Every number on screen is computed from GitHub. GitWrap does not invent missing 
 
 ## Developer Intelligence Engine
 
-The analytical modules live in `lib/intelligence/`. Each reported insight carries `method`, `sampleSize`, `dataCoverage`, `confidence`, `observation`, and `interpretation`. Claims below their sample gates are omitted.
+The analytical modules live in `lib/intelligence/`. Each reported insight carries `method`, `sampleSize`, `dataCoverage`, `confidence`, `observation`, and `interpretation`, plus a story contract for the next visual pass: `discovery`, `whyItMatters`, `evidence` (numbers, test, sample, coverage, method), `heroMetric`, and `archetypeTheme`. Claims below their sample gates are omitted.
 
-- **Rhythm.** Monday-start weekly totals, including zero weeks. Gini coefficient and coefficient of variation describe concentration. The six busiest weeks give the peak-week share. A week or day is an outlier only when its modified Z-score, using the median absolute deviation, is above 3.5. A comeback requires at least 14 quiet days followed by a rebound week of at least 8 contributions and at least the median active week. Pattern labels need at least 12 weeks, 6 active weeks, and 40 contributions.
-- **Evolution.** Quarterly contribution totals, repositories launched, and languages on those launches. The change-point is the week split with the largest standardized mean shift, with at least 8 weeks on each side, a score of at least 3, and a relative change of at least 40%. The story reports the two averages only. Momentum is second-half contributions divided by first-half contributions, and only when each half has at least 20 contributions and 4 active weeks.
-- **Project DNA.** Original repositories only. Language diversity uses Shannon entropy, normalized by the number of languages. Concentration uses the Herfindahl index of commit counts by repository when GraphQL provides them; otherwise it uses current star totals and says so. Stars are current counts, not stars earned in the selected year. A revived repository was created at least two years earlier and pushed during the selected year.
-- **Collaboration.** External pull-request repositories are kept only when the owner and author are not bots. Bot matching covers `[bot]` suffixes and logins such as `dependabot`, `renovate`, and `github-actions`. The constellation is drawn only when at least 3 external repositories remain.
-- **Year over year.** For 2025 and 2026, the prior calendar is loaded with one extra GraphQL query or one public calendar request. If that request fails, the comparison is omitted. Language shift compares primary languages of original repositories created in each year, and only when each year has at least two such languages.
-- **Fingerprint.** Eight axes from 0 to 100: consistency, intensity, diversity, collaboration, persistence, exploration, focus, and momentum. Intensity is a log scale of the median active-day count against a fixed reference of 20, not a percentile. The archetype is chosen from this vector and the rhythm and project labels, and the slide shows the observed evidence.
-- **Selection.** Candidate insights are scored on novelty, personal relevance, statistical strength, data coverage, uniqueness, and storytelling potential. Overlapping dimensions are collapsed. Under 40 contributions the story stays short. A quiet year stays on the empty-year path.
+- **Rhythm.** Monday-start weekly totals, including zero weeks. Gini coefficient and coefficient of variation describe concentration. The six busiest weeks give the peak-week share. A week or day is an outlier only when its modified Z-score, using the median absolute deviation, is above 3.5. A comeback requires at least 14 quiet days followed by a rebound week of at least 8 contributions and at least the median active week. Weekdays and months are compared with the rest of this developer's days (Mann–Whitney). A personal deviation is reported only when the lift versus their own daily mean is at least 40% and p ≤ 0.05. Pattern labels need at least 12 weeks, 6 active weeks, and 40 contributions.
+- **Evolution.** Quarterly contribution totals, repositories launched, and languages on those launches. A pace shift needs at least 6 weeks on each side, a weekly-mean change of at least 40% (or a rise out of a near-zero mean), a Mann–Whitney rank-biserial effect of at least 0.35, a two-sided Mann–Whitney p-value ≤ 0.05, and a conditional permutation p-value ≤ 0.05 (499 shuffles of that split). The reported percent is `(after − before) / before`. Momentum compares daily rates and totals, and only when each half has at least 60 observed days, 20 contributions, and 4 active weeks.
+- **Project DNA.** Original repositories only. Language breadth uses Shannon entropy, normalized by the number of languages. Work concentration uses commit counts when GraphQL provides them. Stars are current counts, not stars earned in the selected year, and they are not used as a substitute for commit share. Lifespan is a Kaplan–Meier median: a repository is abandoned only after 180 days of age and 180 days since the last push. Anything younger is right-censored and is never called short-lived. Short-lived also requires at least 90 days of observation. A revival requires a previous push timestamp at least 180 days before a push this year. Commitment is the share of this year's launches, observable for at least 30 days, that stayed active at least 30 days. Context switching is `exp(H)` of commit weights.
+- **Collaboration.** External repositories are kept only when the owner and author are not bots. Bot matching covers `[bot]` suffixes and logins such as `dependabot`, `renovate`, and `github-actions`. The constellation is drawn only when at least 3 external repositories remain. With a token, those repositories come from GraphQL contribution-by-repository groups. Without a token, they come from one Search request.
+- **Year over year.** The current year is compared with the same month-and-day window of the prior year when daily counts cover that cutoff. If the prior calendar ends too early, the report says the totals are full-year and not a matched window, and that comparison is not promoted to a story insight. Language shift uses original repositories created inside the same window.
+- **Fingerprint.** Eight axes from 0 to 100: Cadence, Intensity, Breadth, Collaboration, Longevity, Exploration, Focus, and Momentum. Formulas are in `FINGERPRINT_GUIDE`. Intensity is a log scale of the median active-day count against a fixed reference of 20, not a percentile. Focus is the largest repository's share of commit counts, or the midpoint when those counts are missing. Longevity is the age of the oldest repository pushed this year, not the streak. The archetype is chosen from this vector and the rhythm and project labels.
+- **Selection.** Candidate insights are scored on novelty, personal relevance, statistical strength, data coverage, uniqueness, and storytelling potential. Overlapping dimensions are collapsed. Under 40 contributions the story stays short. A quiet year stays on the empty-year path. A comeback or a quiet-month deviation is not promoted when the year is already a burst (top six weeks hold at least half the contributions).
 
 - **Hidden achievements.** Phoenix Comeback (comeback gate above, at least 40 contributions); Outlier Week (weekly modified Z above 3.5); Time Traveler (a repository at least two years old at the start of the year, pushed during it); Weekend Architect (over 40% weekend share, at least 40 contributions); Polyglot Shift (at least 2 primary languages new versus older repositories); Open-Source Bridge (at least 3 external repositories).
 
@@ -37,14 +37,16 @@ The analytical modules live in `lib/intelligence/`. Each reported insight carrie
 - CV = `standard deviation / mean` of weekly counts. Gini = `2 Σ i·xᵢ / (n Σ x) − (n + 1) / n` over ascending weekly counts.
 - Normalized entropy = `−Σ pᵢ ln pᵢ / ln k`. Herfindahl = `Σ pᵢ²`.
 - Fingerprint axes, each clamped to 0–100 and rounded:
-  - consistency = `100 × active weeks / weeks`
-  - intensity = `100 × log2(median active day + 1) / log2(21)`
-  - diversity = `100 × normalized language entropy` (raw entropy, so 0, when there is one language)
-  - collaboration = `50·min(1, external repos / 8) + 25·min(1, PRs / 40) + 25·min(1, reviews / 20)`
-  - persistence = `70·min(1, longest streak / 60) + 30·min(1, oldest pushed repo age / 6)`
-  - exploration = `60·min(1, new repos / 6) + 40·min(1, new languages / 3)`
-  - focus = `100 × Herfindahl`
-  - momentum = `50 + 25·log2(H2 / H1)`; 50 when the momentum gate is not met
+  - Cadence = `100 × active weeks / weeks`
+  - Intensity = `100 × log2(median active day + 1) / log2(21)`
+  - Breadth = `100 × normalized language entropy` (0 when there is one language)
+  - Collaboration = `50·min(1, external repos / 8) + 25·min(1, PRs / 40) + 25·min(1, reviews / 20)`
+  - Longevity = `100 × min(1, oldest pushed repo age / 6)`
+  - Exploration = `70·min(1, new repos / 6) + 30·min(1, new languages / 3)`
+  - Focus = `100 × largest commit share`, or 50 when commit weights are missing
+  - Momentum = `50 + 25·log2(H2 daily rate / H1 daily rate)`; 50 when the momentum gate is not met
+- Rank-biserial effect = `2 × U_after / (n_before × n_after) − 1`
+- Effective repositories = `exp(Shannon entropy of commit shares)`
 - Insight score = `0.22 novelty + 0.18 relevance + 0.22 strength + 0.14 coverage + 0.12 uniqueness + 0.12 storytelling`. Strength follows confidence; novelty, relevance, uniqueness, and storytelling are fixed editorial weights per insight type, not measurements.
 
 ### Statistical integrity
@@ -71,8 +73,8 @@ Browser  →  /wrap/:username?year=2026
                 ↓
          GET /api/wrap
                 ↓
-     GitHub GraphQL + REST + Search
-     or public REST + Search + contribution calendar
+     GitHub GraphQL + one profile request
+     or public REST + at most two Search calls + contribution calendar
                 ↓
          Wrap JSON  →  story slides + PNG export
 ```
@@ -85,9 +87,10 @@ GitWrap uses two data modes.
 
 When `GITHUB_TOKEN` is set, or when the signed-in user wraps **their own** username, the server uses:
 
-- GraphQL `contributionsCollection` for the daily calendar, total contributions, commits, pull requests, issues, and reviews
-- GraphQL/REST repository lists for languages, stars, and repos created in the selected year
-- Search API for merged PRs, external PRs, and review counts that GraphQL does not fully cover
+- One GraphQL `contributionsCollection` query for the daily calendar, commits, pull requests, issues, reviews, commit weights, and external repositories (pull request and review contributions by repository)
+- Repository pages on that same query
+- One extra GraphQL query for the prior-year calendar
+- No Search API calls
 
 Private contribution counts are included only when the viewer is signed in and wrapping their own login. The OAuth scope is `read:user`.
 
@@ -97,14 +100,15 @@ If no token is configured, GitWrap still works:
 
 - `GET /users/:username` for the profile
 - `GET /users/:username/repos` for public repositories
-- GitHub Search API for PRs, merged PRs, issues, reviews, and external PRs
+- At most two GitHub Search requests: pull-request total, then external pull requests. Issue, review, and merged counts are omitted. A failed Search call is skipped and does not fail the wrap.
 - GitHub’s public contribution calendar HTML (`/users/:username/contributions?from=&to=`) for daily counts and streaks
 
 Public mode does **not** invent commit totals. Commit counts appear only when GraphQL is available.
 
 ### Caching and limits
 
-- In-memory TTL cache (15 minutes) keyed by username, year, and data mode
+- Bounded in-memory LRU (400 entries) with a 15-minute fresh TTL and a 60-minute stale-while-revalidate window, keyed by username, year, and data mode
+- In-flight deduplication so concurrent requests for the same key share one GitHub fetch
 - HTTP `Cache-Control: public, s-maxage=300, stale-while-revalidate=3600` for unsigned wraps
 - Signed-in wraps are `private, no-store`
 - GitHub 403/429 responses become a friendly rate-limit screen with the reset time
@@ -171,16 +175,16 @@ The app is designed to run with zero environment variables, using public GitHub 
 
 - Without a token or sign-in, GitWrap can only see public activity. Commit totals are omitted rather than guessed.
 - Public contribution calendars come from GitHub’s public profile calendar. Totals can differ slightly from GraphQL because of timezone windows and private-contribution display settings.
-- Search API review counts (`reviewed-by`) can differ from GraphQL `totalPullRequestReviewContributions`. Authenticated wraps prefer GraphQL for the headline review metric.
+- Authenticated wraps take review and pull-request totals from GraphQL. Public mode does not request issue, review, or merged counts.
 - Repository language is the primary language of original (non-fork) repos, not a byte-level Linguist scan of every repository.
 - Star totals are current stargazer counts on fetched original repositories, not stars earned only in the selected year.
 - Very large accounts may have repository lists truncated; the wrap says so when that happens.
 - The public calendar parser depends on GitHub’s current contribution HTML. If GitHub changes that markup, authenticated GraphQL mode remains the stable path.
 - Public mode cannot see commit counts by repository, so project concentration falls back to current stars and is labeled that way.
-- External collaboration is limited to the pull requests returned by Search. It is not a full list of every repository a person touched.
+- External collaboration is the top repositories GitHub returns on the contribution collection (at most 25), or the first 20 external pull requests from Search in public mode. It is not a full social graph.
 - Year-over-year comparison is skipped when the prior calendar cannot be loaded, including when GitHub rate-limits that extra request.
-- Only the first 40 external pull requests from Search are examined, commit-by-repository data covers at most 25 repositories, and truncated repository lists affect project, language, and new-repository figures.
+- Commit-by-repository data covers at most 25 repositories, and truncated repository lists affect project, language, and new-repository figures. Revival cannot be proven from `pushedAt` alone.
 - Collaborators are grouped by repository owner. Individual co-authors and reviewers are not identified.
 - The evolution view shows quarterly bars. It does not yet draw a prior-year ghost curve or an inflection marker.
-- Each wrap makes five Search requests, so rate limits are reached quickly, especially without a token.
+- A token wrap makes no Search requests. A public wrap makes at most two. Core REST is still about 60 requests/hour per IP without a token.
 - Private contributions appear only for a signed-in user wrapping their own username. Other wraps describe public activity.

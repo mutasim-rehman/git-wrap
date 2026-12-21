@@ -1,3 +1,4 @@
+import { noteFromUrl, pauseSearchUntil } from "./budget";
 import {
   GitHubRateLimitError,
   GitHubUpstreamError,
@@ -10,6 +11,27 @@ export type GitHubAuth = {
 };
 
 const API = "https://api.github.com";
+const ALLOWED_HOSTS = new Set(["api.github.com", "github.com"]);
+
+/** Rejects any URL that is not HTTPS on api.github.com or github.com. */
+export function assertGitHubUrl(input: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(input);
+  } catch {
+    throw new GitHubUpstreamError("Refusing a malformed GitHub URL", 400);
+  }
+  if (parsed.protocol !== "https:") {
+    throw new GitHubUpstreamError("Refusing a non-HTTPS GitHub URL", 400);
+  }
+  if (!ALLOWED_HOSTS.has(parsed.hostname)) {
+    throw new GitHubUpstreamError("Refusing a request outside GitHub", 400);
+  }
+  if (parsed.username || parsed.password) {
+    throw new GitHubUpstreamError("Refusing GitHub credentials in a URL", 400);
+  }
+  return parsed;
+}
 
 export function githubHeaders(auth?: GitHubAuth, accept = "application/vnd.github+json"): HeadersInit {
   const headers: Record<string, string> = {
@@ -23,15 +45,10 @@ export function githubHeaders(auth?: GitHubAuth, accept = "application/vnd.githu
   return headers;
 }
 
-export async function githubFetch(
-  path: string,
-  auth?: GitHubAuth,
-  init?: RequestInit,
-): Promise<Response> {
-  const url = path.startsWith("http") ? path : `${API}${path}`;
-  let response: Response;
+async function fetchOnce(url: string, auth: GitHubAuth | undefined, init?: RequestInit): Promise<Response> {
+  noteFromUrl(url);
   try {
-    response = await fetch(url, {
+    return await fetch(url, {
       ...init,
       headers: {
         ...githubHeaders(auth),
@@ -45,12 +62,29 @@ export async function githubFetch(
       0,
     );
   }
+}
+
+export async function githubFetch(
+  path: string,
+  auth?: GitHubAuth,
+  init?: RequestInit,
+): Promise<Response> {
+  const url = assertGitHubUrl(path.startsWith("http") ? path : `${API}${path}`).toString();
+  let response = await fetchOnce(url, auth, init);
+  if (response.status === 502 || response.status === 503 || response.status === 504) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    response = await fetchOnce(url, auth, init);
+  }
+
+  const remaining = Number(response.headers.get("x-ratelimit-remaining"));
+  if (url.includes("/search/") && Number.isFinite(remaining) && remaining <= 1) {
+    pauseSearchUntil(resetFromHeaders(response.headers));
+  }
 
   if (isRateLimited(response.status, response.headers)) {
-    throw new GitHubRateLimitError(
-      resetFromHeaders(response.headers),
-      Number(response.headers.get("x-ratelimit-remaining") ?? 0),
-    );
+    const resetAt = resetFromHeaders(response.headers);
+    if (url.includes("/search/")) pauseSearchUntil(resetAt);
+    throw new GitHubRateLimitError(resetAt, Number.isFinite(remaining) ? remaining : 0);
   }
 
   return response;

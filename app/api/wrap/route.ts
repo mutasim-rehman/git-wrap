@@ -2,8 +2,16 @@ import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { oauthConfigured, serverGitHubToken } from "@/lib/auth/config";
 import { readSessionValue, SESSION_COOKIE } from "@/lib/auth/session";
+import { SECURITY_HEADERS } from "@/lib/securityHeaders";
 import { isValidUsername, normalizeUsername, parseYear } from "@/lib/validate";
 import { buildWrap, wrapErrorFromUnknown } from "@/lib/wrap/build";
+
+function responseHeaders(extra: Record<string, string>): HeadersInit {
+  return {
+    ...Object.fromEntries(SECURITY_HEADERS.map((header) => [header.key, header.value])),
+    ...extra,
+  };
+}
 
 export async function GET(request: NextRequest) {
   const username = normalizeUsername(request.nextUrl.searchParams.get("username") ?? "");
@@ -34,20 +42,21 @@ export async function GET(request: NextRequest) {
     });
 
     return Response.json(wrap, {
-      headers: {
+      headers: responseHeaders({
         "Cache-Control": session
           ? "private, no-store"
           : "public, s-maxage=300, stale-while-revalidate=3600",
-      },
+        "Server-Timing": `wrap;dur=${wrap.diagnostics?.durationMs ?? 0}`,
+      }),
     });
   } catch (error) {
     const mapped = wrapErrorFromUnknown(error);
     return Response.json(mapped.body, {
       // The UI renders "not found" itself; a 4xx here would make the browser log a console error.
       status: mapped.body.code === "not_found" ? 200 : mapped.status,
-      headers: {
+      headers: responseHeaders({
         "Cache-Control": "no-store",
-      },
+      }),
     });
   }
 }

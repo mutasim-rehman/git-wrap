@@ -41,6 +41,8 @@ export function runIntelligence(input: IntelligenceInput): {
     asOf: input.asOf,
     commitWeights: input.commitWeights,
     truncated: input.reposTruncated,
+    attributePushes:
+      input.total > 0 || (input.commitWeights ?? []).some((item) => item.commits > 0),
   });
   const collaboration = analyzeCollaboration({
     login: input.login,
