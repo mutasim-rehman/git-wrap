@@ -9,6 +9,7 @@ import {
   type ShareFormat,
 } from "@/components/share/ShareCards";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
+import { posterTakeaway } from "@/lib/visual/posterCopy";
 
 const DOWNLOADS: { format: ShareFormat; label: string; ratio: string }[] = [
   { format: "square", label: "Square", ratio: "1:1" },
@@ -35,6 +36,7 @@ export function Finale({
   };
   const visual = archetypeVisual(data.archetype.id);
   const insight = data.intelligence.surprising;
+  const takeaway = posterTakeaway(data);
 
   async function download(format: ShareFormat) {
     const node = refs[format].current;
@@ -42,7 +44,6 @@ export function Finale({
     setBusy(format);
     try {
       await document.fonts.ready;
-      // Warm avatar so html-to-image can paint it under CSP connect-src.
       const img = node.querySelector("img");
       if (img && !img.complete) {
         await new Promise<void>((resolve) => {
@@ -85,35 +86,47 @@ export function Finale({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto no-scrollbar lg:overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between gap-3">
-        <p className="font-mono text-[11px] uppercase tracking-[0.28em]" style={{ color: visual.accent }}>
-          Discovery poster
-        </p>
-        <button
-          type="button"
-          onClick={onReplay}
-          className="font-mono text-[11px] uppercase tracking-[0.18em] text-bone/70"
-        >
-          Replay story
-        </button>
-      </div>
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-4 overflow-y-auto no-scrollbar lg:overflow-hidden">
+      <p
+        className="shrink-0 font-mono text-[11px] uppercase tracking-[0.28em] lg:hidden"
+        style={{ color: visual.accent }}
+      >
+        Discovery poster
+      </p>
 
-      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)] lg:items-stretch lg:gap-10">
-        <div className="flex min-h-0 flex-col gap-3">
-          {insight ? (
-            <div className="shrink-0 border-l-2 pl-4" style={{ borderColor: visual.accent }}>
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">Top discovery</p>
-              <p className="mt-1 font-display text-3xl font-extrabold leading-none tracking-[-0.04em] sm:text-4xl lg:text-[3.25rem]">
-                {insight.heroMetric.value}
-              </p>
-              <p className="mt-2 font-serif text-lg italic text-paper sm:text-xl">{insight.discovery}</p>
-            </div>
-          ) : null}
+      {/* Desktop: Left = large poster preview · Right = discovery + exports */}
+      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)] lg:items-center lg:gap-12">
+        <div className="order-2 flex h-full min-h-0 flex-col justify-center lg:order-1">
           <PosterPreview data={data} />
         </div>
 
-        <div className="flex shrink-0 flex-col justify-end gap-3 lg:justify-center">
+        <div className="order-1 flex shrink-0 flex-col justify-center gap-4 lg:order-2">
+          <p
+            className="hidden font-mono text-[11px] uppercase tracking-[0.28em] lg:block"
+            style={{ color: visual.accent }}
+          >
+            Discovery poster
+          </p>
+
+          {insight ? (
+            <div className="border-l-2 pl-4" style={{ borderColor: visual.accent }}>
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70">
+                Top discovery
+              </p>
+              <p className="mt-1 font-display text-4xl font-extrabold leading-none tracking-[-0.04em] sm:text-5xl lg:text-[3.5rem]">
+                {insight.heroMetric.value}
+              </p>
+              <p className="mt-2 font-serif text-lg italic text-paper sm:text-xl">
+                {insight.discovery}
+              </p>
+              <p className="mt-3 text-[15px] leading-6 text-bone/80 sm:text-base sm:leading-7">
+                {takeaway}
+              </p>
+            </div>
+          ) : (
+            <p className="font-serif text-xl italic text-paper">{data.archetype.tagline}</p>
+          )}
+
           <div className="grid grid-cols-3 gap-2">
             {DOWNLOADS.map(({ format, label, ratio }) => (
               <button
@@ -147,7 +160,15 @@ export function Finale({
             </button>
           </div>
 
-          <p className="text-center font-mono text-[10px] leading-4 text-bone/50 sm:text-left sm:text-[11px]">
+          <button
+            type="button"
+            onClick={onReplay}
+            className="self-start font-mono text-[11px] uppercase tracking-[0.18em] text-bone/70 underline decoration-bone/30 underline-offset-4"
+          >
+            Replay story
+          </button>
+
+          <p className="font-mono text-[10px] leading-4 text-bone/50 sm:text-[11px]">
             {data.dataMode === "public"
               ? "Public GitHub data only."
               : data.includesPrivate
@@ -174,7 +195,7 @@ export function Finale({
 
 function PosterPreview({ data }: { data: WrapData }) {
   const areaRef = useRef<HTMLDivElement>(null);
-  const [area, setArea] = useState({ width: 320, height: 320 });
+  const [area, setArea] = useState({ width: 420, height: 420 });
 
   useEffect(() => {
     const node = areaRef.current;
@@ -189,18 +210,18 @@ function PosterPreview({ data }: { data: WrapData }) {
     return () => observer.disconnect();
   }, []);
 
-  const format: ShareFormat = area.height > area.width * 1.15 ? "story" : "square";
+  const format: ShareFormat = "square";
   const size = SHARE_SIZES[format];
-  const scale = Math.max(0.08, Math.min(area.width / size.width, area.height / size.height));
+  const scale = Math.max(0.12, Math.min(area.width / size.width, area.height / size.height));
 
   return (
     <div
       ref={areaRef}
-      className="flex min-h-[280px] flex-1 items-center justify-center rounded-sm lg:min-h-[360px]"
+      className="flex min-h-[320px] w-full flex-1 items-center justify-center lg:min-h-[520px]"
     >
       <div
         data-testid="poster-preview"
-        className="overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+        className="overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.65)]"
         style={{ width: size.width * scale, height: size.height * scale }}
       >
         <div style={{ width: size.width, transform: `scale(${scale})`, transformOrigin: "top left" }}>

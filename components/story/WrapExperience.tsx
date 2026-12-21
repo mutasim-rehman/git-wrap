@@ -199,11 +199,11 @@ export function WrapExperience({
             </div>
           </div>
 
-          <div className="relative min-h-0 flex-1 pb-5 lg:pb-8">
+          <div className="relative flex min-h-0 flex-1 flex-col pb-5 lg:pb-8">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={current}
-                className="h-full"
+                className="flex min-h-0 w-full flex-1 flex-col"
                 initial={reduceMotion ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}

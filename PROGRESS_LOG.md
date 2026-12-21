@@ -4,6 +4,45 @@ Runtime date for live validation in cycle 1: **2026-12-21** (UTC). Branch: `curs
 
 ---
 
+## Cycle 3 — polish pass (2026-12-21)
+
+### Root cause: Next.js “1 Issue” badge
+
+- Console error in `nexts.dev` was React’s development `eval()` blocked by CSP `script-src` without `'unsafe-eval'`.
+- Fix: `lib/securityHeaders.ts` adds `'unsafe-eval'` only when `NODE_ENV !== "production"`. Production CSP stays strict (no `unsafe-eval`).
+- Verified: `nexts.dev` → 0 console errors, 0 issue badge. Final Playwright captures run against **`npm run build && npm run start`** (production) with 0 console errors and 0 overlays.
+
+### Layout fixes
+
+1. **Project DNA timeline** — Active ~18–24 month window (earliest repo clamped into lookback); 14px labels with word-aware truncation; ~16–20px bars; language labels with RIGHT gutter; fills desktop evidence column (`lg:min-h-[460px]`).
+2. **Collaboration network** — SVG viewBox height 620; owner nodes centered with ≥52px vertical gaps; labels placed beside nodes (`start` anchor); `lg:min-h-[520px]`.
+3. **Poster takeaway** — `lib/visual/posterCopy.ts` formats complete before/after sentences (e.g. `Before Feb 23: 8.3/week. After: 45.1/week — …`). Never mid-sentence `…` truncation. Unit-tested.
+4. **Mobile fingerprint** — Emblem (~176×176) under title/tagline; trait bars always `grid-cols-2` so title + art + 8 bars fit above the fold on 390×844.
+5. **Finale** — Left: large vertically centered square poster preview. Right: Top Discovery hero + takeaway + Square/Story/Landscape exports + Copy/Share + Replay. Height chain fixed so the preview centers in the content column.
+
+### Verification
+
+- `npx eslint app components lib --max-warnings=0`
+- `npx tsc --noEmit`
+- `npm test` — 49 tests
+- `npm run build` + `npm run start`
+- Production Playwright artifacts (0 console errors):
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/01-desktop-landscape-mutasim.png` |
+| `/opt/cursor/artifacts/02-desktop-fingerprint-mutasim.png` |
+| `/opt/cursor/artifacts/03-desktop-project-dna-mutasim.png` |
+| `/opt/cursor/artifacts/04-desktop-collab-network-mutasim.png` |
+| `/opt/cursor/artifacts/05-desktop-discovery-poster-finale-mutasim.png` |
+| `/opt/cursor/artifacts/06-mobile-landscape-mutasim.png` |
+| `/opt/cursor/artifacts/07-mobile-fingerprint-mutasim.png` |
+| `/opt/cursor/artifacts/08-desktop-fingerprint-torvalds-steady-craft.png` |
+| `/opt/cursor/artifacts/09-share-square.png` |
+| `/opt/cursor/artifacts/10-share-story.png` |
+
+---
+
 ## Cycle 2 — visual storytelling (2026-12-21)
 
 ### Design decisions

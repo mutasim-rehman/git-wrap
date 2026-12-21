@@ -41,7 +41,7 @@ export function StoryFrame({
   );
 
   const evidenceBlock = (
-    <div className="relative z-20 mt-5 flex min-h-0 flex-1 flex-col lg:mt-0 lg:min-h-[280px]">
+    <div className="relative z-20 mt-5 flex min-h-0 flex-1 flex-col justify-center lg:mt-0 lg:min-h-[420px]">
       {evidence}
     </div>
   );
@@ -78,7 +78,7 @@ export function StoryFrame({
 
   return (
     <div
-      className={`flex h-full min-h-0 flex-col lg:grid lg:gap-10 ${
+      className={`flex h-full min-h-0 flex-col lg:grid lg:items-stretch lg:gap-10 ${
         discoveryFirst ? "lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]" : "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
       }`}
     >

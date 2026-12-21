@@ -7,6 +7,7 @@ import { FINGERPRINT_AXES } from "@/lib/intelligence/fingerprint";
 import { archetypeVisual, BONE, INK, VERMILION } from "@/lib/visual/archetypeTheme";
 import { buildFingerprintArt } from "@/lib/visual/fingerprintArt";
 import type { ArtLayer } from "@/lib/visual/fingerprintArt";
+import { posterTakeaway } from "@/lib/visual/posterCopy";
 
 export type ShareFormat = "square" | "story" | "landscape";
 
@@ -127,10 +128,7 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
     insight?.discovery ??
     insight?.headline ??
     `${data.archetype.title} — ${data.archetype.tagline}`;
-  const takeaway =
-    insight?.whyItMatters ??
-    data.archetype.rationale ??
-    "Verified GitHub activity, nothing invented.";
+  const takeaway = posterTakeaway(data);
 
   const glyphSize = wide ? 220 : story ? 420 : 340;
   const layers = buildFingerprintArt({
@@ -265,19 +263,17 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
       >
         {discovery}
       </div>
-      {!wide ? (
-        <div
-          style={{
-            marginTop: 14,
-            fontSize: story ? 24 : 20,
-            lineHeight: 1.35,
-            opacity: 0.82,
-            maxWidth: inner * 0.92,
-          }}
-        >
-          {takeaway.length > 180 ? `${takeaway.slice(0, 177)}…` : takeaway}
-        </div>
-      ) : null}
+      <div
+        style={{
+          marginTop: wide ? 10 : 14,
+          fontSize: wide ? 16 : story ? 24 : 20,
+          lineHeight: 1.35,
+          opacity: 0.85,
+          maxWidth: wide ? inner * 0.48 : inner * 0.92,
+        }}
+      >
+        {takeaway}
+      </div>
     </div>
   );
 

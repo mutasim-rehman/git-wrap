@@ -19,17 +19,17 @@ export { FingerprintArt as FingerprintGlyph };
 
 function traitBars(axes: Record<FingerprintAxis, number>, accent: string) {
   return (
-    <ul className="mt-4 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:gap-2.5">
+    <ul className="mt-3 grid w-full grid-cols-2 gap-x-3 gap-y-2 lg:mt-4 lg:gap-2.5">
       {FINGERPRINT_AXES.map((axis) => {
         const value = axes[axis];
         const guide = FINGERPRINT_GUIDE[axis];
         return (
           <li key={axis} title={guide.tooltip} className="min-w-0">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="font-mono text-[11px] uppercase tracking-[0.14em] opacity-75 sm:text-xs">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] opacity-75 sm:text-[11px] lg:text-xs">
                 {guide.label}
               </span>
-              <span className="font-display text-lg font-bold sm:text-xl">{value}</span>
+              <span className="font-display text-base font-bold sm:text-lg lg:text-xl">{value}</span>
             </div>
             <div className="mt-1 h-1.5 bg-current/15">
               <div
@@ -263,57 +263,63 @@ export function IntelligenceSlide({ id, data }: { id: SlideId; data: WrapData })
       (a, b) => b.value - a.value,
     );
     const top = ranked[0];
-    return (
-      <StoryFrame
-        layout={visual.desktopLayout === "band-hero" ? "split-left" : visual.desktopLayout}
+    const art = (
+      <FingerprintArt
+        axes={axes}
+        seed={`${data.profile.login}-${data.year}`}
+        motif={visual.motif}
         accent={visual.accent}
-        kicker="Developer fingerprint"
-        discovery={
-          <div>
-            <DiscoveryHeadline>{data.archetype.title}</DiscoveryHeadline>
-            <p className="mt-3 font-serif text-xl italic sm:text-2xl">{data.archetype.tagline}</p>
-            {top ? (
-              <p className="mt-4 font-mono text-sm uppercase tracking-[0.16em] opacity-80">
-                Strongest axis · {FINGERPRINT_GUIDE[top.axis].label} {top.value}
-              </p>
-            ) : null}
-          </div>
-        }
-        why={
-          <div>
-            <p className="font-serif italic text-[17px] leading-7 sm:text-[18px]">
-              {data.archetype.rationale}
-            </p>
-            {traitBars(axes, visual.accent)}
-            <Evidence
-              evidence={{
-                method:
-                  "Each axis is scaled from 0 to 100 using only this developer's own counts. No comparison with other GitHub users is used. The emblem is a deterministic composition of those eight scores and the archetype motif.",
-                sampleSize: intel.rhythm.weeks.length,
-                dataCoverage: intel.rhythm.evidence?.dataCoverage ?? 1,
-                confidence: "medium",
-                observation: Object.entries(axes)
-                  .map(([axis, value]) => `${axis} ${value}`)
-                  .join(" · "),
-                interpretation: Object.values(intel.fingerprint.evidence).join(" "),
-              }}
-            />
-          </div>
-        }
-        evidence={
-          <div className="flex h-full items-center justify-center">
-            <FingerprintArt
-              axes={axes}
-              seed={`${data.profile.login}-${data.year}`}
-              motif={visual.motif}
-              accent={visual.accent}
-              secondary={visual.secondary}
-              archetypeTitle={data.archetype.title}
-              className="h-[min(52vh,420px)] w-[min(52vh,420px)] max-w-full"
-            />
-          </div>
-        }
+        secondary={visual.secondary}
+        archetypeTitle={data.archetype.title}
+        className="h-44 w-44 max-w-full sm:h-52 sm:w-52 lg:h-[min(52vh,420px)] lg:w-[min(52vh,420px)]"
       />
+    );
+    const evidenceDrawer = (
+      <Evidence
+        evidence={{
+          method:
+            "Each axis is scaled from 0 to 100 using only this developer's own counts. No comparison with other GitHub users is used. The emblem is a deterministic composition of those eight scores and the archetype motif.",
+          sampleSize: intel.rhythm.weeks.length,
+          dataCoverage: intel.rhythm.evidence?.dataCoverage ?? 1,
+          confidence: "medium",
+          observation: Object.entries(axes)
+            .map(([axis, value]) => `${axis} ${value}`)
+            .join(" · "),
+          interpretation: Object.values(intel.fingerprint.evidence).join(" "),
+        }}
+      />
+    );
+
+    // Mobile: emblem above the fold under the title; 2-col trait bars.
+    // Desktop: split editorial with large emblem opposite the readouts.
+    return (
+      <div className="flex h-full min-h-0 flex-col lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10">
+        <div className="flex min-h-0 flex-col lg:justify-center lg:pr-6">
+          <p className="font-mono text-[11px] uppercase tracking-[0.28em] opacity-70 sm:text-xs">
+            Developer fingerprint
+          </p>
+          <DiscoveryHeadline>{data.archetype.title}</DiscoveryHeadline>
+          <p className="mt-2 font-serif text-lg italic sm:text-xl lg:mt-3 lg:text-2xl">
+            {data.archetype.tagline}
+          </p>
+          {top ? (
+            <p className="mt-2 font-mono text-xs uppercase tracking-[0.16em] opacity-80 sm:text-sm lg:mt-4">
+              Strongest axis · {FINGERPRINT_GUIDE[top.axis].label} {top.value}
+            </p>
+          ) : null}
+
+          <div className="mt-3 flex justify-center lg:hidden">{art}</div>
+
+          <p className="mt-3 hidden font-serif italic text-[17px] leading-7 sm:text-[18px] lg:mt-5 lg:block">
+            {data.archetype.rationale}
+          </p>
+          {traitBars(axes, visual.accent)}
+          <div className="mt-2 lg:mt-4">{evidenceDrawer}</div>
+        </div>
+        <div className="relative z-20 mt-auto hidden items-center justify-center lg:mt-0 lg:flex">
+          {art}
+        </div>
+      </div>
     );
   }
 

@@ -5,12 +5,14 @@ import type { WrapData } from "@/lib/types";
 import type { GalaxyRepo } from "@/lib/intelligence/types";
 import { ACID, BONE, COBALT, VERMILION } from "@/lib/visual/archetypeTheme";
 
-const WIDTH = 960;
-const HEIGHT = 340;
-const LEFT = 140;
-const RIGHT = 24;
-const TOP = 28;
-const BOTTOM = 36;
+const WIDTH = 1120;
+const HEIGHT = 540;
+const LEFT = 228;
+const RIGHT = 128;
+const TOP = 40;
+const BOTTOM = 48;
+const DAY_MS = 86_400_000;
+const MONTH_MS = 30.437 * DAY_MS;
 
 function statusColor(repo: GalaxyRepo): string {
   if (repo.revived) return VERMILION;
@@ -21,13 +23,23 @@ function statusColor(repo: GalaxyRepo): string {
 
 function statusLabel(repo: GalaxyRepo): string {
   if (repo.revived) return "revived";
-  if (repo.launchedThisYear) return "launched 2026";
+  if (repo.launchedThisYear) return `launched ${repo.createdAt.slice(0, 4)}`;
   if (repo.status === "short-lived") return "short-lived";
   if (repo.status === "nascent") return "nascent";
   if (repo.status === "abandoned") return "quiet";
   if (repo.status === "committed") return "committed";
   if (repo.status === "maintained") return "maintained";
   return repo.status;
+}
+
+function fitName(name: string, max = 24): string {
+  if (name.length <= max) return name;
+  const slice = name.slice(0, max - 1);
+  const dash = slice.lastIndexOf("-");
+  const under = slice.lastIndexOf("_");
+  const breakAt = Math.max(dash, under);
+  if (breakAt >= Math.floor(max * 0.4)) return `${name.slice(0, breakAt)}…`;
+  return `${slice}…`;
 }
 
 export function ProjectTimeline({ data }: { data: WrapData }) {
@@ -41,30 +53,52 @@ export function ProjectTimeline({ data }: { data: WrapData }) {
   const [active, setActive] = useState(repos[0]?.fullName ?? null);
   const selected = repos.find((repo) => repo.fullName === active) ?? repos[0];
 
+  const yearEnd = Date.parse(
+    `${Math.min(year, new Date().getUTCFullYear())}-12-21T00:00:00Z`,
+  );
   const yearStart = Date.parse(`${year}-01-01T00:00:00Z`);
-  const yearEnd = Date.parse(`${Math.min(year, new Date().getUTCFullYear())}-12-21T00:00:00Z`);
-  const windowStart = yearStart - 365.25 * 24 * 3600 * 1000 * 3;
+
+  // Active 18–24 month window so bars consume most of the chart width.
+  const windowStart = useMemo(() => {
+    if (!repos.length) return yearEnd - 20 * MONTH_MS;
+    const earliest = Math.min(...repos.map((repo) => Date.parse(repo.createdAt)));
+    const eighteen = yearEnd - 18 * MONTH_MS;
+    const twentyFour = yearEnd - 24 * MONTH_MS;
+    // Prefer earliest repo creation, clamped into an 18–24 month lookback.
+    return Math.min(Math.max(earliest, twentyFour), eighteen);
+  }, [repos, yearEnd]);
 
   const rows = useMemo(() => {
-    const rowH = repos.length ? (HEIGHT - TOP - BOTTOM) / repos.length : 24;
-    const windowSpan = yearEnd - windowStart;
+    const n = Math.max(repos.length, 1);
+    const rowH = (HEIGHT - TOP - BOTTOM) / n;
+    const barH = Math.min(20, Math.max(16, rowH * 0.52));
+    const span = Math.max(yearEnd - windowStart, DAY_MS);
+    const chartW = WIDTH - LEFT - RIGHT;
     return repos.map((repo, index) => {
       const created = Date.parse(repo.createdAt);
       const pushed = repo.pushedAt ? Date.parse(repo.pushedAt) : created;
+      const olderThanWindow = created < windowStart - DAY_MS;
       const start = Math.max(created, windowStart);
-      const x1 = LEFT + ((start - windowStart) / windowSpan) * (WIDTH - LEFT - RIGHT);
-      const x2 =
-        LEFT +
-        ((Math.min(Math.max(pushed, created), yearEnd) - windowStart) / windowSpan) *
-          (WIDTH - LEFT - RIGHT);
-      const y = TOP + index * rowH + rowH * 0.2;
-      const h = rowH * 0.55;
-      return { repo, x1, x2: Math.max(x2, x1 + 8), y, h, rowH };
+      const end = Math.min(Math.max(pushed, created + DAY_MS * 14), yearEnd);
+      const x1 = LEFT + ((start - windowStart) / span) * chartW;
+      const x2 = LEFT + ((end - windowStart) / span) * chartW;
+      const y = TOP + index * rowH + (rowH - barH) / 2;
+      return {
+        repo,
+        x1,
+        x2: Math.max(x2, x1 + 18),
+        y,
+        h: barH,
+        olderThanWindow,
+      };
     });
   }, [repos, yearEnd, windowStart]);
 
-  const yearX =
-    LEFT + ((yearStart - windowStart) / (yearEnd - windowStart)) * (WIDTH - LEFT - RIGHT);
+  const span = Math.max(yearEnd - windowStart, DAY_MS);
+  const chartW = WIDTH - LEFT - RIGHT;
+  const yearX = LEFT + ((yearStart - windowStart) / span) * chartW;
+  const windowStartYear = new Date(windowStart).getUTCFullYear();
+  const priorLabelYear = windowStartYear - 1;
 
   return (
     <div className="relative z-20 flex h-full min-h-0 flex-col">
@@ -82,34 +116,86 @@ export function ProjectTimeline({ data }: { data: WrapData }) {
 
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-full min-h-[200px] w-full flex-1"
+        preserveAspectRatio="xMidYMid meet"
+        className="h-full min-h-[320px] w-full flex-1 lg:min-h-[460px]"
         role="img"
         aria-label="Project DNA lifecycle timeline"
       >
         <line
-          x1={yearX}
-          y1={TOP - 8}
-          x2={yearX}
-          y2={HEIGHT - BOTTOM + 8}
-          stroke={ACID}
-          strokeWidth={1.5}
-          strokeDasharray="3 5"
-          opacity={0.7}
+          x1={LEFT}
+          y1={HEIGHT - BOTTOM + 12}
+          x2={WIDTH - RIGHT}
+          y2={HEIGHT - BOTTOM + 12}
+          stroke={BONE}
+          strokeOpacity={0.28}
         />
         <text
-          x={yearX + 6}
-          y={TOP - 10}
-          fill={ACID}
-          fontSize={11}
+          x={LEFT}
+          y={HEIGHT - 14}
+          fill={BONE}
+          opacity={0.7}
+          fontSize={13}
           fontFamily="var(--font-plex), monospace"
         >
-          {year}
+          ← {priorLabelYear}
+        </text>
+        <text
+          x={LEFT + 8}
+          y={TOP - 14}
+          fill={BONE}
+          opacity={0.55}
+          fontSize={12}
+          fontFamily="var(--font-plex), monospace"
+        >
+          {windowStartYear}
+        </text>
+        {yearX > LEFT + 40 && yearX < WIDTH - RIGHT - 40 ? (
+          <>
+            <line
+              x1={yearX}
+              y1={TOP - 8}
+              x2={yearX}
+              y2={HEIGHT - BOTTOM + 12}
+              stroke={ACID}
+              strokeWidth={1.5}
+              strokeDasharray="3 5"
+              opacity={0.85}
+            />
+            <text
+              x={yearX + 6}
+              y={TOP - 14}
+              fill={ACID}
+              fontSize={13}
+              fontFamily="var(--font-plex), monospace"
+            >
+              {year}
+            </text>
+          </>
+        ) : null}
+        <text
+          x={WIDTH - RIGHT}
+          y={HEIGHT - 14}
+          textAnchor="end"
+          fill={BONE}
+          opacity={0.7}
+          fontSize={13}
+          fontFamily="var(--font-plex), monospace"
+        >
+          Dec {year}
         </text>
 
-        {rows.map(({ repo, x1, x2, y, h }) => {
+        {rows.map(({ repo, x1, x2, y, h, olderThanWindow }) => {
           const lit = active === repo.fullName;
           const color = statusColor(repo);
-          const label = repo.name.length > 16 ? `${repo.name.slice(0, 14)}…` : repo.name;
+          const label = fitName(repo.name, 28);
+          const lang = repo.language ?? "";
+          const langRoom = WIDTH - RIGHT - (x2 + 8);
+          const langText =
+            lang && langRoom < lang.length * 7.2
+              ? lang.length > 10
+                ? `${lang.slice(0, 9)}…`
+                : lang
+              : lang;
           return (
             <g
               key={repo.fullName}
@@ -131,35 +217,42 @@ export function ProjectTimeline({ data }: { data: WrapData }) {
               onPointerEnter={() => setActive(repo.fullName)}
             >
               <text
-                x={LEFT - 10}
-                y={y + h * 0.75}
+                x={LEFT - 16}
+                y={y + h * 0.72}
                 textAnchor="end"
-                fill={lit ? BONE : "rgba(243,238,228,0.65)"}
-                fontSize={12}
+                fill={lit ? BONE : "rgba(243,238,228,0.82)"}
+                fontSize={14}
                 fontFamily="var(--font-syne), sans-serif"
-                fontWeight={lit ? 700 : 500}
+                fontWeight={lit ? 700 : 600}
               >
                 {label}
               </text>
+              {olderThanWindow ? (
+                <polygon
+                  points={`${x1 - 9},${y + h / 2} ${x1},${y} ${x1},${y + h}`}
+                  fill={color}
+                  opacity={lit ? 0.95 : 0.6}
+                />
+              ) : null}
               <rect
                 x={x1}
                 y={y}
-                width={Math.max(8, x2 - x1)}
+                width={Math.max(18, x2 - x1)}
                 height={h}
                 fill={color}
-                opacity={lit ? 0.95 : 0.55}
-                rx={1}
+                opacity={lit ? 0.95 : 0.62}
+                rx={2}
               />
-              {repo.language ? (
+              {langText ? (
                 <text
-                  x={x2 + 6}
-                  y={y + h * 0.75}
+                  x={Math.min(x2 + 10, WIDTH - RIGHT + 8)}
+                  y={y + h * 0.72}
                   fill={BONE}
-                  opacity={0.55}
-                  fontSize={10}
+                  opacity={0.72}
+                  fontSize={12}
                   fontFamily="var(--font-plex), monospace"
                 >
-                  {repo.language}
+                  {langText}
                 </text>
               ) : null}
             </g>
@@ -168,7 +261,7 @@ export function ProjectTimeline({ data }: { data: WrapData }) {
       </svg>
 
       {selected ? (
-        <div className="mt-2 border-t border-current/20 pt-2">
+        <div className="mt-2 shrink-0 border-t border-current/20 pt-2">
           <p className="font-display text-lg font-bold sm:text-xl">
             {selected.name}
             <span className="ml-2 font-mono text-xs font-normal uppercase tracking-[0.14em] opacity-70">
