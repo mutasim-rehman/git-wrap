@@ -14,7 +14,7 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
 
 export const SHARE_ARTIFACT_LABELS: Record<ShareArtifact, string> = {
   year: "Year in Review",
-  identity: "Identity Crest",
-  discovery: "Peak Discovery",
-  achievement: "Achievement Patch",
+  identity: "Identity Artwork",
+  discovery: "Signature Discovery",
+  achievement: "Collectible Card",
 };

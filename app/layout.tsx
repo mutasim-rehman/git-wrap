@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Instrument_Serif, Syne } from "next/font/google";
+import { absoluteUrl, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const syne = Syne({
@@ -21,15 +22,27 @@ const plex = IBM_Plex_Mono({
   weight: ["400", "500", "600"],
 });
 
+const title = "GitWrap — Your 2026 on GitHub";
+const description =
+  "A Spotify Wrapped-style story of any GitHub year. Real contribution data, shareable cards, no sign-in required.";
+const ogImage = absoluteUrl("/api/og");
+
 export const metadata: Metadata = {
-  title: "GitWrap — Your 2026 on GitHub",
-  description:
-    "A Spotify Wrapped-style story of any GitHub year. Real contribution data, shareable cards, no sign-in required.",
+  metadataBase: new URL(siteUrl()),
+  title,
+  description,
   openGraph: {
-    title: "GitWrap — Your 2026 on GitHub",
-    description:
-      "Turn a GitHub username into a shareable 2026 Wrapped story.",
+    title,
+    description,
     type: "website",
+    url: absoluteUrl("/"),
+    images: [{ url: ogImage, width: 1200, height: 630, alt: title }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [ogImage],
   },
 };
 

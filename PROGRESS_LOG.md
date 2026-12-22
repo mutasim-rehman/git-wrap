@@ -4,6 +4,54 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Final Art Direction — Pass 2 (2026-12-22)
+
+### Share Studio (preview-first)
+
+- Mobile + desktop: large live artwork preview is the hero; compact Artwork / Format selectors + Download / Copy / Share sit below (mobile) or beside (desktop)
+- Share links prefer public `/u/[username]` paths
+- Artifact labels: Year in Review · Identity Artwork · Signature Discovery · Collectible Card
+
+### Editorial export posters
+
+- High-DPI Canvas exporters for Square `1080×1080`, Story `1080×1920`, Landscape `1200×630` across all four artifacts
+- Art language: flow-field ribbon band (Year), architectural facade (Identity), split color-block discovery, foil collectible card; print-grain overlay; hairline rules; oversized display type; no text shadows
+- Footers purged of `snapshot` / `verified` jargon → `GITWRAP · 2026 · @login`
+- Public shares still strip private repos via `publicShareRepos`; totals from `WrapReportSnapshot`
+
+### Public launch polish
+
+- `/api/og` default landing card + `/api/og/[username]` (`next/og` ImageResponse, `1200×630`)
+- Root `metadata` + `/u/[username]` `generateMetadata` with full `openGraph` + `twitter` (`summary_large_image`)
+- Custom `app/icon.tsx` + `app/apple-icon.tsx`
+- Landing routes to `/u/…`; loading / invalid-user / rate-limit ErrorState retained; icon buttons keep `aria-label`; `prefers-reduced-motion` in globals + viz
+
+### Checks / artifacts
+
+- `eslint`, `tsc --noEmit`, `npm test` (**86**), `npm run build` + production start
+- Playwright `scripts/launch-pass2.mjs`: **0** console errors, **0** horizontal overflow @ `390×844` + `1440×900`
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/launch-01-mobile-opening.png` |
+| `/opt/cursor/artifacts/launch-02-mobile-evolution.png` |
+| `/opt/cursor/artifacts/launch-03-mobile-peak.png` |
+| `/opt/cursor/artifacts/launch-04-mobile-universe.png` |
+| `/opt/cursor/artifacts/launch-05-mobile-oss.png` |
+| `/opt/cursor/artifacts/launch-06-mobile-identity.png` |
+| `/opt/cursor/artifacts/launch-07-mobile-collectibles.png` |
+| `/opt/cursor/artifacts/launch-08-mobile-share-studio.png` |
+| `/opt/cursor/artifacts/launch-09-export-year-square.png` |
+| `/opt/cursor/artifacts/launch-10-export-identity-story.png` |
+| `/opt/cursor/artifacts/launch-11-export-discovery-landscape.png` |
+| `/opt/cursor/artifacts/launch-12-og-card.png` |
+
+### Known limitations
+
+- PR #1 left open / unmerged per request; no external deploy
+
+---
+
 ## Final Art Direction — Pass 1 (2026-12-22)
 
 ### Data integrity

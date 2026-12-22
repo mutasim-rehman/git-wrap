@@ -39,7 +39,7 @@ export function Landing() {
       return;
     }
     setError(null);
-    router.push(`/wrap/${encodeURIComponent(clean)}?year=${year}`);
+    router.push(`/u/${encodeURIComponent(clean)}?year=${year}`);
   }
 
   function onSubmit(event: FormEvent) {

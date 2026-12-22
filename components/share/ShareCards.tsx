@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { formatNumber, truncateLabel } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
@@ -24,6 +24,131 @@ const MONO = "var(--font-plex), monospace";
 
 function fit(text: string, width: number, max: number, glyph = 0.82) {
   return Math.min(max, Math.floor(width / (Math.max(text.length, 1) * glyph)));
+}
+
+function editorialFooter(login: string, year: number) {
+  return `GITWRAP · ${year} · @${truncateLabel(login, 28)}`;
+}
+
+function GrainOverlay({ color = "rgba(243,238,228,0.12)" }: { color?: string }) {
+  const uid = useId().replace(/:/g, "");
+  return (
+    <svg
+      aria-hidden
+      width="100%"
+      height="100%"
+      style={{
+        position: "absolute",
+        inset: 0,
+        pointerEvents: "none",
+        mixBlendMode: "multiply",
+        opacity: 0.55,
+      }}
+    >
+      <defs>
+        <pattern id={`grain-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1.5" r="0.7" fill={color} />
+          <circle cx="4.2" cy="3.8" r="0.55" fill={color} />
+          <circle cx="2.8" cy="5.2" r="0.45" fill={color} />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#grain-${uid})`} />
+    </svg>
+  );
+}
+
+/** Static flow-field ribbon band for export posters (html-to-image safe). */
+function FlowRibbonBand({
+  width,
+  height,
+  accent,
+  seed,
+}: {
+  width: number;
+  height: number;
+  accent: string;
+  seed: string;
+}) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const ribbons = Array.from({ length: 7 }, (_, i) => {
+    const y0 = height * (0.12 + ((h + i * 17) % 70) / 100);
+    const amp = height * (0.08 + ((h >> i) % 5) * 0.02);
+    const mid = width * (0.35 + ((h + i * 9) % 40) / 100);
+    return {
+      d: `M -20 ${y0} C ${mid * 0.4} ${y0 - amp}, ${mid} ${y0 + amp}, ${width + 20} ${y0 - amp * 0.4}`,
+      stroke: i % 3 === 0 ? accent : i % 3 === 1 ? BONE : "rgba(243,238,228,0.35)",
+      width: 6 + (i % 4) * 4,
+      opacity: 0.35 + (i % 3) * 0.12,
+    };
+  });
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      style={{ display: "block" }}
+      aria-hidden
+    >
+      <rect width={width} height={height} fill={INK} />
+      {ribbons.map((r, i) => (
+        <path
+          key={i}
+          d={r.d}
+          fill="none"
+          stroke={r.stroke}
+          strokeWidth={r.width}
+          strokeLinecap="round"
+          opacity={r.opacity}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** Architectural facade for identity posters. */
+function ArchitectureBand({
+  width,
+  height,
+  accent,
+  secondary,
+}: {
+  width: number;
+  height: number;
+  accent: string;
+  secondary: string;
+}) {
+  const cols = 5;
+  const gap = 10;
+  const colW = (width - gap * (cols + 1)) / cols;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
+      <rect width={width} height={height} fill="#e7dcc8" />
+      {Array.from({ length: cols }, (_, i) => {
+        const x = gap + i * (colW + gap);
+        const h = height * (0.45 + ((i * 17) % 40) / 100);
+        const y = height - h - 24;
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={colW} height={h} fill={INK} opacity={0.9} />
+            <rect x={x} y={y} width={colW} height={6} fill={i % 2 ? accent : secondary} />
+            {Array.from({ length: 4 }, (_, r) => (
+              <rect
+                key={r}
+                x={x + colW * 0.18}
+                y={y + 18 + r * (h / 5)}
+                width={colW * 0.64}
+                height={Math.max(4, h / 14)}
+                fill={BONE}
+                opacity={0.2}
+              />
+            ))}
+          </g>
+        );
+      })}
+      <line x1={24} y1={height - 16} x2={width - 24} y2={height - 16} stroke={INK} strokeWidth={1} />
+    </svg>
+  );
 }
 
 function emblemLayers(data: WrapData, size: number): EmblemLayer[] {
@@ -58,8 +183,6 @@ function emblemLayers(data: WrapData, size: number): EmblemLayer[] {
 function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
   const uid = useId().replace(/:/g, "");
   const textPaths = layers.filter((l) => l.kind === "textPath");
-  // Positive viewBox + translate — avoids html-to-image clipping negative origins.
-  // Layout box includes pad so shell overflow:hidden cannot shave the rim.
   const pad = Math.max(12, Math.ceil(size * 0.1));
   const box = size + pad * 2;
   const clipId = `crest-art-clip-${uid}`;
@@ -297,9 +420,9 @@ function shellStyle(
   background: string,
   color: string,
   pad: number,
-  border = 10,
-): React.CSSProperties {
+): CSSProperties {
   return {
+    position: "relative",
     width,
     height,
     boxSizing: "border-box",
@@ -308,7 +431,7 @@ function shellStyle(
     overflow: "hidden",
     fontFamily: DISPLAY,
     padding: pad,
-    border: `${border}px solid ${accent}`,
+    border: `1px solid ${accent}`,
     display: "flex",
     flexDirection: "column",
     justifyContent: "space-between",
@@ -332,53 +455,73 @@ function YearCard({
 }) {
   const story = format === "story";
   const wide = format === "landscape";
-  const pad = wide ? 36 : story ? 52 : 48;
-  // Crest draw size MUST match layer geometry (mismatch previously clipped right/bottom).
-  // EmblemSvg adds ~10% pad around the disc; keep the layout slot large enough.
-  const crestSize = wide ? 152 : story ? 240 : 196;
+  const pad = wide ? 40 : story ? 56 : 52;
+  const crestSize = wide ? 140 : story ? 220 : 180;
   const crestPad = Math.max(12, Math.ceil(crestSize * 0.1));
   const crestBox = crestSize + crestPad * 2;
   const layers = emblemLayers(data, crestSize);
   const lead = data.narrative.posterHighlights[0];
   const langs = data.languages.slice(0, wide ? 3 : story ? 5 : 4);
   const projects = (data.narrative.openSource?.highlightNames ?? []).slice(0, 4);
+  const ribbonH = wide ? Math.round(height * 0.38) : story ? Math.round(height * 0.28) : Math.round(height * 0.26);
+  const hero = lead?.value ?? (total != null ? formatNumber(total) : data.archetype.title);
+  const heroLabel = lead?.label ?? "Year in motion";
+  const heroDetail = lead?.detail ?? data.archetype.tagline;
 
   if (wide) {
     return (
-      <div style={shellStyle(width, height, visual.accent, INK, BONE, pad, 8)}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ fontSize: 28, fontWeight: 800 }}>GitWrap {data.year}</span>
-          <span style={{ fontFamily: MONO, fontSize: 16, color: visual.accent }}>
-            @{truncateLabel(data.profile.login, 22)}
-          </span>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: `1fr ${crestBox}px`, gap: 28, flex: 1, minHeight: 0 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
-            <div style={{ fontSize: 22, fontWeight: 800, color: visual.accent }}>{data.archetype.title}</div>
-            <div style={{ fontSize: fit(lead?.value ?? String(total ?? ""), 520, 88, 0.65), fontWeight: 800, lineHeight: 0.9, color: ACID }}>
-              {lead?.value ?? (total != null ? formatNumber(total) : data.archetype.title)}
+      <div style={shellStyle(width, height, visual.accent, INK, BONE, 0)}>
+        <GrainOverlay />
+        <div style={{ display: "grid", gridTemplateColumns: "1.05fr 0.95fr", height: "100%" }}>
+          <div style={{ padding: pad, display: "flex", flexDirection: "column", justifyContent: "space-between", zIndex: 1 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.04em" }}>GITWRAP</span>
+              <span style={{ fontFamily: MONO, fontSize: 14, color: visual.accent, letterSpacing: "0.14em" }}>
+                {data.year}
+              </span>
             </div>
-            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 20, opacity: 0.9 }}>
-              {lead?.detail ?? data.archetype.tagline}
+            <div>
+              <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.18em", textTransform: "uppercase", opacity: 0.55 }}>
+                {heroLabel}
+              </div>
+              <div
+                style={{
+                  fontSize: fit(hero, 520, 96, 0.62),
+                  fontWeight: 800,
+                  lineHeight: 0.88,
+                  letterSpacing: "-0.05em",
+                  color: ACID,
+                  marginTop: 8,
+                }}
+              >
+                {hero}
+              </div>
+              <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 22, marginTop: 10, opacity: 0.9 }}>
+                {heroDetail}
+              </div>
             </div>
-            {tapestryStrip(data, 520, 28)}
-            <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.7 }}>
-              {total != null ? `${formatNumber(total)} verified · ` : ""}
-              {projects.slice(0, 3).join(" · ")}
+            <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.08em", opacity: 0.55, borderTop: "1px solid rgba(243,238,228,0.25)", paddingTop: 12 }}>
+              {editorialFooter(data.profile.login, data.year)}
             </div>
           </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: crestBox,
-              height: crestBox,
-              flexShrink: 0,
-              overflow: "visible",
-            }}
-          >
-            <EmblemSvg layers={layers} size={crestSize} />
+          <div style={{ position: "relative", overflow: "hidden" }}>
+            <FlowRibbonBand
+              width={Math.round(width * 0.48)}
+              height={height}
+              accent={visual.accent}
+              seed={`${data.profile.login}-${data.year}-wide`}
+            />
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <EmblemSvg layers={layers} size={crestSize} />
+            </div>
           </div>
         </div>
       </div>
@@ -386,61 +529,104 @@ function YearCard({
   }
 
   return (
-    <div style={{ ...shellStyle(width, height, visual.accent, INK, BONE, pad), gap: story ? 22 : 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <span style={{ fontSize: story ? 36 : 30, fontWeight: 800 }}>GitWrap</span>
-        <span style={{ fontFamily: MONO, fontSize: story ? 24 : 20, color: visual.accent }}>{data.year}</span>
+    <div style={{ ...shellStyle(width, height, visual.accent, INK, BONE, 0), gap: 0 }}>
+      <GrainOverlay />
+      <div style={{ height: ribbonH, overflow: "hidden", flexShrink: 0 }}>
+        <FlowRibbonBand
+          width={width}
+          height={ribbonH}
+          accent={visual.accent}
+          seed={`${data.profile.login}-${data.year}`}
+        />
       </div>
-      <div style={{ display: "flex", gap: 20, alignItems: "center", overflow: "visible" }}>
-        <div style={{ width: crestBox, height: crestBox, flexShrink: 0, overflow: "visible" }}>
-          <EmblemSvg layers={layers} size={crestSize} />
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.65 }}>
-            @{truncateLabel(data.profile.login, 26)}
+      <div
+        style={{
+          flex: 1,
+          padding: pad,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          gap: story ? 20 : 14,
+          zIndex: 1,
+          minHeight: 0,
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div>
+            <div style={{ fontSize: story ? 40 : 32, fontWeight: 800, letterSpacing: "-0.04em" }}>GITWRAP</div>
+            <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.55, marginTop: 6 }}>
+              @{truncateLabel(data.profile.login, 26)}
+            </div>
           </div>
-          <div style={{ fontSize: story ? 42 : 34, fontWeight: 800, letterSpacing: "-0.04em" }}>
-            {data.archetype.title}
-          </div>
-          <div style={{ marginTop: 8, fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 26 : 20, lineHeight: 1.3 }}>
-            {data.archetype.tagline}
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontFamily: MONO, fontSize: story ? 22 : 18, color: visual.accent }}>{data.year}</div>
+            <div style={{ fontSize: story ? 28 : 22, fontWeight: 800, marginTop: 4 }}>{data.archetype.title}</div>
           </div>
         </div>
-      </div>
-      <div>
-        <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.14em", textTransform: "uppercase", opacity: 0.6 }}>
-          {lead?.label ?? "Verified year"}
+
+        <div style={{ display: "flex", gap: 20, alignItems: "center" }}>
+          <div style={{ width: crestBox, height: crestBox, flexShrink: 0 }}>
+            <EmblemSvg layers={layers} size={crestSize} />
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.55 }}>
+              {heroLabel}
+            </div>
+            <div
+              style={{
+                fontSize: fit(hero, width - pad * 2 - crestBox - 24, story ? 110 : 86, 0.58),
+                fontWeight: 800,
+                lineHeight: 0.9,
+                color: visual.accent,
+                letterSpacing: "-0.05em",
+              }}
+            >
+              {hero}
+            </div>
+            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 24 : 18, marginTop: 8, lineHeight: 1.3 }}>
+              {heroDetail}
+            </div>
+          </div>
         </div>
-        <div style={{ fontSize: story ? 120 : 88, fontWeight: 800, lineHeight: 0.9, color: visual.accent, letterSpacing: "-0.05em" }}>
-          {lead?.value ?? (total != null ? formatNumber(total) : "—")}
+
+        {tapestryStrip(data, width - pad * 2, story ? 32 : 24)}
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {langs.map((lang) => (
+            <span
+              key={lang.name}
+              style={{
+                border: `1px solid ${languageColor(lang.name, lang.color)}`,
+                padding: "6px 10px",
+                fontFamily: MONO,
+                fontSize: 13,
+              }}
+            >
+              {lang.name}
+            </span>
+          ))}
+          {projects.slice(0, 2).map((p) => (
+            <span
+              key={p}
+              style={{ border: "1px solid rgba(243,238,228,0.25)", padding: "6px 10px", fontFamily: MONO, fontSize: 13 }}
+            >
+              {truncateLabel(p.includes("/") ? (p.split("/").pop() ?? p) : p, 20)}
+            </span>
+          ))}
         </div>
-        <div style={{ fontFamily: MONO, fontSize: 16, opacity: 0.7, marginTop: 6 }}>
-          {lead?.detail ?? (total != null ? "verified contributions" : "")}
+
+        <div
+          style={{
+            fontFamily: MONO,
+            fontSize: 13,
+            opacity: 0.55,
+            borderTop: "1px solid rgba(243,238,228,0.2)",
+            paddingTop: 12,
+            letterSpacing: "0.06em",
+          }}
+        >
+          {editorialFooter(data.profile.login, data.year)}
         </div>
-      </div>
-      {tapestryStrip(data, width - pad * 2 - 20, story ? 36 : 28)}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-        {langs.map((lang) => (
-          <span
-            key={lang.name}
-            style={{
-              border: `1px solid ${languageColor(lang.name, lang.color)}`,
-              padding: "6px 10px",
-              fontFamily: MONO,
-              fontSize: 14,
-            }}
-          >
-            {lang.name}
-          </span>
-        ))}
-        {projects.slice(0, 3).map((p) => (
-          <span key={p} style={{ border: "1px solid rgba(243,238,228,0.25)", padding: "6px 10px", fontFamily: MONO, fontSize: 14 }}>
-            {truncateLabel(p.includes("/") ? (p.split("/").pop() ?? p) : p, 22)}
-          </span>
-        ))}
-      </div>
-      <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.55, borderTop: "1px solid rgba(243,238,228,0.2)", paddingTop: 12 }}>
-        gitwrap · snapshot {total != null ? formatNumber(total) : "—"} verified
       </div>
     </div>
   );
@@ -460,34 +646,41 @@ function IdentityCard({
   const { width, height } = SHARE_SIZES[format];
   const story = format === "story";
   const wide = format === "landscape";
-  const pad = wide ? 32 : story ? 56 : 48;
-  const glyph = wide ? 188 : story ? 460 : 380;
-  const layers = emblemLayers(data, glyph);
-  const beats = (data.narrative.chapters.find((c) => c.id === "identity")?.beats ?? data.archetype.signals.map((s) => s.label)).slice(0, 4);
-  const glyphPad = Math.max(12, Math.ceil(glyph * 0.1));
-  const glyphBox = glyph + glyphPad * 2;
+  const pad = wide ? 36 : story ? 56 : 48;
+  const archH = wide ? height : story ? Math.round(height * 0.42) : Math.round(height * 0.38);
+  const beats = (
+    data.narrative.chapters.find((c) => c.id === "identity")?.beats ??
+    data.archetype.signals.map((s) => s.label)
+  ).slice(0, 4);
+  void total;
 
   if (wide) {
     return (
-      <div style={shellStyle(width, height, visual.accent, "#e7dcc8", INK, pad, 8)}>
-        <div style={{ display: "grid", gridTemplateColumns: `${glyphBox}px 1fr`, gap: 28, flex: 1, alignItems: "center" }}>
-          <EmblemSvg layers={layers} size={glyph} />
-          <div>
-            <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.6 }}>
-              Collectible crest · @{truncateLabel(data.profile.login, 24)}
+      <div style={shellStyle(width, height, visual.accent, "#e7dcc8", INK, 0)}>
+        <GrainOverlay color="rgba(12,11,9,0.14)" />
+        <div style={{ display: "grid", gridTemplateColumns: "0.95fr 1.05fr", height: "100%" }}>
+          <ArchitectureBand width={Math.round(width * 0.45)} height={height} accent={visual.accent} secondary={visual.secondary} />
+          <div style={{ padding: pad, display: "flex", flexDirection: "column", justifyContent: "space-between", zIndex: 1 }}>
+            <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.55 }}>
+              Identity artwork
             </div>
-            <div style={{ fontSize: 56, fontWeight: 800, letterSpacing: "-0.05em", marginTop: 8 }}>
-              {data.archetype.title}
+            <div>
+              <div style={{ fontSize: 56, fontWeight: 800, letterSpacing: "-0.05em", lineHeight: 0.92 }}>
+                {data.archetype.title}
+              </div>
+              <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 22, marginTop: 12, maxWidth: 480 }}>
+                {data.narrative.identityNarrative || data.archetype.tagline}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
+                {beats.map((b) => (
+                  <span key={b} style={{ border: "1px solid rgba(12,11,9,0.35)", padding: "5px 10px", fontFamily: MONO, fontSize: 12 }}>
+                    {b}
+                  </span>
+                ))}
+              </div>
             </div>
-            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 22, marginTop: 10, maxWidth: 520 }}>
-              {data.narrative.identityNarrative || data.archetype.tagline}
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
-              {beats.map((b) => (
-                <span key={b} style={{ border: "1px solid rgba(12,11,9,0.35)", padding: "5px 10px", fontFamily: MONO, fontSize: 12 }}>
-                  {b}
-                </span>
-              ))}
+            <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.55, borderTop: "1px solid rgba(12,11,9,0.2)", paddingTop: 12 }}>
+              {editorialFooter(data.profile.login, data.year)}
             </div>
           </div>
         </div>
@@ -496,34 +689,45 @@ function IdentityCard({
   }
 
   return (
-    <div
-      style={{
-        ...shellStyle(width, height, visual.accent, "#e7dcc8", INK, pad),
-        alignItems: "center",
-        textAlign: "center",
-        gap: story ? 28 : 18,
-      }}
-    >
-      <div style={{ fontFamily: MONO, fontSize: story ? 18 : 14, letterSpacing: "0.22em", textTransform: "uppercase", opacity: 0.55 }}>
-        GitWrap · {data.year} · Collectible
+    <div style={{ ...shellStyle(width, height, visual.accent, "#e7dcc8", INK, 0), gap: 0 }}>
+      <GrainOverlay color="rgba(12,11,9,0.12)" />
+      <div style={{ height: archH, flexShrink: 0, overflow: "hidden" }}>
+        <ArchitectureBand width={width} height={archH} accent={visual.accent} secondary={visual.secondary} />
       </div>
-      <EmblemSvg layers={layers} size={glyph} />
-      <div style={{ fontSize: story ? 64 : 48, fontWeight: 800, letterSpacing: "-0.05em" }}>
-        {data.archetype.title}
-      </div>
-      <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 20, maxWidth: story ? 820 : 780, lineHeight: 1.35 }}>
-        {data.narrative.identityNarrative || data.archetype.tagline}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
-        {beats.map((b) => (
-          <span key={b} style={{ border: "1px solid rgba(12,11,9,0.3)", padding: "6px 12px", fontFamily: MONO, fontSize: story ? 14 : 12 }}>
-            {b}
-          </span>
-        ))}
-      </div>
-      <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.5 }}>
-        @{truncateLabel(data.profile.login, 28)}
-        {total != null ? ` · ${formatNumber(total)} verified` : ""}
+      <div
+        style={{
+          flex: 1,
+          padding: pad,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          gap: story ? 18 : 14,
+          textAlign: "left",
+          zIndex: 1,
+          minHeight: 0,
+        }}
+      >
+        <div style={{ fontFamily: MONO, fontSize: story ? 16 : 13, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.5 }}>
+          Identity artwork · {data.year}
+        </div>
+        <div>
+          <div style={{ fontSize: story ? 64 : 48, fontWeight: 800, letterSpacing: "-0.05em", lineHeight: 0.92 }}>
+            {data.archetype.title}
+          </div>
+          <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 20, marginTop: 14, lineHeight: 1.35, maxWidth: 860 }}>
+            {data.narrative.identityNarrative || data.archetype.tagline}
+          </div>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {beats.map((b) => (
+            <span key={b} style={{ border: "1px solid rgba(12,11,9,0.3)", padding: "6px 12px", fontFamily: MONO, fontSize: story ? 14 : 12 }}>
+              {b}
+            </span>
+          ))}
+        </div>
+        <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.5, borderTop: "1px solid rgba(12,11,9,0.18)", paddingTop: 12 }}>
+          {editorialFooter(data.profile.login, data.year)}
+        </div>
       </div>
     </div>
   );
@@ -565,49 +769,48 @@ function DiscoveryCard({
     : (lead?.detail ?? data.archetype.tagline);
   const block = isPeak ? VERMILION : ACID;
   const inkSide = INK;
-  const onBlock = isPeak ? INK : INK;
+  const onBlock = INK;
   const onInk = BONE;
 
-  // Landscape: vivid split color-block (hero panel + detail panel).
   if (wide) {
     const leftW = Math.round(width * 0.42);
+    const langs = data.languages.slice(0, 4);
+    const secondary =
+      total != null
+        ? `${formatNumber(total)} contributions`
+        : data.archetype.tagline;
     return (
       <div
         style={{
+          position: "relative",
           width,
           height,
           display: "grid",
           gridTemplateColumns: `${leftW}px 1fr`,
           overflow: "hidden",
           fontFamily: DISPLAY,
-          border: `8px solid ${block}`,
+          border: `1px solid ${block}`,
           boxSizing: "border-box",
         }}
       >
+        <GrainOverlay color="rgba(12,11,9,0.1)" />
         <div
           style={{
             background: block,
             color: onBlock,
-            padding: "36px 32px",
+            padding: "40px 36px",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
+            zIndex: 1,
           }}
         >
-          <div
-            style={{
-              fontFamily: MONO,
-              fontSize: 13,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
-              opacity: 0.75,
-            }}
-          >
-            GitWrap · {data.year}
+          <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.7 }}>
+            Signature discovery
           </div>
           <div
             style={{
-              fontSize: fit(hero, leftW - 64, 150, 0.5),
+              fontSize: fit(hero, leftW - 72, 150, 0.5),
               fontWeight: 800,
               lineHeight: 0.85,
               letterSpacing: "-0.06em",
@@ -615,41 +818,32 @@ function DiscoveryCard({
           >
             {hero}
           </div>
-          <div
-            style={{
-              fontFamily: MONO,
-              fontSize: 13,
-              letterSpacing: "0.14em",
-              textTransform: "uppercase",
-            }}
-          >
-            @{truncateLabel(data.profile.login, 28)}
+          <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.08em" }}>
+            {editorialFooter(data.profile.login, data.year)}
           </div>
         </div>
         <div
           style={{
             background: inkSide,
             color: onInk,
-            padding: "36px 40px",
+            padding: "36px 44px",
             display: "flex",
             flexDirection: "column",
-            justifyContent: "center",
-            gap: 16,
+            justifyContent: "space-between",
+            gap: 14,
+            zIndex: 1,
           }}
         >
-          <div
-            style={{
-              fontFamily: MONO,
-              fontSize: 14,
-              letterSpacing: "0.2em",
-              textTransform: "uppercase",
-              color: block,
-            }}
-          >
-            {title}
+          <div>
+            <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.2em", textTransform: "uppercase", color: block }}>
+              {title}
+            </div>
+            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 28, lineHeight: 1.25, marginTop: 14 }}>
+              {support}
+            </div>
           </div>
-          <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 26, lineHeight: 1.25 }}>
-            {support}
+          <div style={{ fontSize: 42, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>
+            {secondary}
           </div>
           {isPeak && peak?.drivingRepos.length ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -657,7 +851,7 @@ function DiscoveryCard({
                 <span
                   key={repo.fullName}
                   style={{
-                    border: `2px solid ${block}`,
+                    border: `1px solid ${block}`,
                     padding: "8px 12px",
                     fontFamily: MONO,
                     fontSize: 12,
@@ -669,9 +863,34 @@ function DiscoveryCard({
                 </span>
               ))}
             </div>
-          ) : null}
-          <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.55, marginTop: 8 }}>
-            Snapshot total {total != null ? formatNumber(total) : "—"} · verified
+          ) : (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {langs.map((lang) => (
+                <span
+                  key={lang.name}
+                  style={{
+                    border: `1px solid ${languageColor(lang.name, lang.color)}`,
+                    padding: "8px 12px",
+                    fontFamily: MONO,
+                    fontSize: 12,
+                  }}
+                >
+                  {lang.name}
+                </span>
+              ))}
+            </div>
+          )}
+          <div
+            style={{
+              fontFamily: MONO,
+              fontSize: 13,
+              opacity: 0.5,
+              borderTop: "1px solid rgba(243,238,228,0.2)",
+              paddingTop: 12,
+              letterSpacing: "0.06em",
+            }}
+          >
+            {data.archetype.title} · {data.year}
           </div>
         </div>
       </div>
@@ -685,34 +904,29 @@ function DiscoveryCard({
   return (
     <div
       style={{
-        ...shellStyle(width, height, accent, bg, fg, pad || 48, 12),
+        ...shellStyle(width, height, accent, bg, fg, pad || 48),
         gap: story ? 22 : 18,
         justifyContent: "space-between",
       }}
     >
+      <GrainOverlay color={isPeak ? "rgba(12,11,9,0.1)" : "rgba(243,238,228,0.12)"} />
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           fontFamily: MONO,
-          fontSize: 16,
+          fontSize: 15,
           letterSpacing: "0.16em",
           textTransform: "uppercase",
           opacity: 0.7,
+          zIndex: 1,
         }}
       >
-        <span>GitWrap · @{truncateLabel(data.profile.login, 24)}</span>
+        <span>Signature discovery</span>
         <span>{data.year}</span>
       </div>
-      <div>
-        <div
-          style={{
-            fontFamily: MONO,
-            fontSize: story ? 18 : 16,
-            letterSpacing: "0.2em",
-            textTransform: "uppercase",
-          }}
-        >
+      <div style={{ zIndex: 1 }}>
+        <div style={{ fontFamily: MONO, fontSize: story ? 18 : 16, letterSpacing: "0.2em", textTransform: "uppercase" }}>
           {title}
         </div>
         <div
@@ -728,29 +942,36 @@ function DiscoveryCard({
           {hero}
         </div>
       </div>
-      <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 32 : 24 }}>
-        {support}
-      </div>
+      <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 32 : 24, zIndex: 1 }}>{support}</div>
       {isPeak && peak?.drivingRepos.length ? (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, zIndex: 1 }}>
           {peak.drivingRepos.slice(0, 3).map((repo) => (
             <span
               key={repo.fullName}
               style={{
-                border: `2px solid ${fg}`,
+                border: `1px solid ${fg}`,
                 padding: "8px 12px",
                 fontFamily: MONO,
                 fontSize: 15,
                 textTransform: "uppercase",
               }}
             >
-              {repo.name} · {repo.reason}
+              {repo.name}
             </span>
           ))}
         </div>
       ) : null}
-      <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.6 }}>
-        Snapshot total {total != null ? formatNumber(total) : "—"} · verified GitHub data
+      <div
+        style={{
+          fontFamily: MONO,
+          fontSize: 13,
+          opacity: 0.55,
+          borderTop: `1px solid ${isPeak ? "rgba(12,11,9,0.25)" : "rgba(243,238,228,0.2)"}`,
+          paddingTop: 12,
+          zIndex: 1,
+        }}
+      >
+        {editorialFooter(data.profile.login, data.year)}
       </div>
     </div>
   );
@@ -770,14 +991,17 @@ function AchievementCard({
   const { width, height } = SHARE_SIZES[format];
   const story = format === "story";
   const wide = format === "landscape";
-  const pad = wide ? 36 : story ? 56 : 48;
-  const size = wide ? 180 : story ? 360 : 280;
+  const pad = wide ? 40 : story ? 56 : 48;
+  const size = wide ? 180 : story ? 340 : 260;
 
   if (!achievement) {
     return (
       <div style={shellStyle(width, height, visual.accent, INK, BONE, pad)}>
-        <div style={{ fontSize: 32, fontWeight: 800 }}>No collectibles yet</div>
-        <div style={{ fontFamily: SERIF, fontStyle: "italic" }}>@{truncateLabel(data.profile.login, 28)} · {data.year}</div>
+        <GrainOverlay />
+        <div style={{ fontSize: 32, fontWeight: 800, zIndex: 1 }}>No collectibles yet</div>
+        <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.55, zIndex: 1 }}>
+          {editorialFooter(data.profile.login, data.year)}
+        </div>
       </div>
     );
   }
@@ -790,29 +1014,59 @@ function AchievementCard({
         textAlign: wide ? "left" : "center",
       }}
     >
+      <GrainOverlay />
       {wide ? (
-        <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 28, flex: 1, alignItems: "center" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 28, flex: 1, alignItems: "center", zIndex: 1 }}>
           <AchievementPatchSvg id={achievement.id} size={size} />
           <div>
             <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.18em", textTransform: "uppercase", color: "#e8c547" }}>
-              Collectible patch
+              Collectible card
             </div>
-            <div style={{ fontSize: 48, fontWeight: 800, marginTop: 8 }}>{achievement.title}</div>
+            <div style={{ fontSize: 48, fontWeight: 800, marginTop: 8, letterSpacing: "-0.04em" }}>{achievement.title}</div>
             <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 22, marginTop: 10 }}>{achievement.description}</div>
-            <div style={{ fontFamily: MONO, fontSize: 14, marginTop: 14, opacity: 0.7 }}>{achievement.evidence}</div>
+            <div style={{ fontFamily: MONO, fontSize: 14, marginTop: 14, opacity: 0.65 }}>{achievement.evidence}</div>
+            <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.5, marginTop: 20, borderTop: "1px solid rgba(243,238,228,0.2)", paddingTop: 12 }}>
+              {editorialFooter(data.profile.login, data.year)}
+            </div>
           </div>
         </div>
       ) : (
         <>
-          <div style={{ fontFamily: MONO, fontSize: story ? 18 : 14, letterSpacing: "0.2em", textTransform: "uppercase", color: "#e8c547" }}>
-            GitWrap collectible · @{truncateLabel(data.profile.login, 28)}
+          <div
+            style={{
+              fontFamily: MONO,
+              fontSize: story ? 16 : 13,
+              letterSpacing: "0.2em",
+              textTransform: "uppercase",
+              color: "#e8c547",
+              zIndex: 1,
+            }}
+          >
+            Collectible card
           </div>
-          <AchievementPatchSvg id={achievement.id} size={size} />
-          <div style={{ fontSize: story ? 56 : 40, fontWeight: 800 }}>{achievement.title}</div>
-          <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 20, maxWidth: 820 }}>
+          <div style={{ zIndex: 1 }}>
+            <AchievementPatchSvg id={achievement.id} size={size} />
+          </div>
+          <div style={{ fontSize: story ? 56 : 40, fontWeight: 800, letterSpacing: "-0.04em", zIndex: 1 }}>
+            {achievement.title}
+          </div>
+          <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 20, maxWidth: 820, zIndex: 1 }}>
             {achievement.description}
           </div>
-          <div style={{ fontFamily: MONO, fontSize: 15, opacity: 0.65 }}>{achievement.evidence}</div>
+          <div style={{ fontFamily: MONO, fontSize: 15, opacity: 0.65, zIndex: 1 }}>{achievement.evidence}</div>
+          <div
+            style={{
+              fontFamily: MONO,
+              fontSize: 13,
+              opacity: 0.5,
+              borderTop: "1px solid rgba(243,238,228,0.2)",
+              paddingTop: 12,
+              width: "100%",
+              zIndex: 1,
+            }}
+          >
+            {editorialFooter(data.profile.login, data.year)}
+          </div>
         </>
       )}
     </div>

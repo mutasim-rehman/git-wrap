@@ -18,7 +18,7 @@ import { buildWrapReportSnapshot } from "@/lib/wrap/snapshot";
 const FORMATS: { format: ShareFormat; label: string; ratio: string }[] = [
   { format: "square", label: "Square", ratio: "1:1" },
   { format: "story", label: "Story", ratio: "9:16" },
-  { format: "landscape", label: "Landscape", ratio: "1.91:1" },
+  { format: "landscape", label: "Wide", ratio: "1.91:1" },
 ];
 
 const ARTIFACTS: ShareArtifact[] = ["year", "identity", "discovery", "achievement"];
@@ -50,7 +50,7 @@ export function Finale({
       await document.fonts.ready;
       const dataUrl = await toPng(node, {
         cacheBust: true,
-        pixelRatio: 1,
+        pixelRatio: 2,
         width: SHARE_SIZES[format].width,
         height: SHARE_SIZES[format].height,
         skipFonts: false,
@@ -64,8 +64,16 @@ export function Finale({
     }
   }
 
+  function shareUrl() {
+    if (typeof window === "undefined") return "";
+    const url = new URL(window.location.href);
+    // Prefer public /u/ share links when available.
+    url.pathname = `/u/${encodeURIComponent(data.profile.login)}`;
+    return url.toString();
+  }
+
   async function copyLink() {
-    await navigator.clipboard.writeText(window.location.href);
+    await navigator.clipboard.writeText(shareUrl() || window.location.href);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }
@@ -75,7 +83,7 @@ export function Finale({
       await navigator.share({
         title: `${data.profile.login}'s ${data.year} GitWrap`,
         text: `${data.archetype.title}${total != null ? ` · ${formatNumber(total)} contributions` : ""}`,
-        url: window.location.href,
+        url: shareUrl() || window.location.href,
       });
       return;
     }
@@ -83,22 +91,19 @@ export function Finale({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto no-scrollbar">
+    <div className="flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto no-scrollbar sm:gap-4">
       <div className="shrink-0">
         <p className="font-mono text-[11px] uppercase tracking-[0.28em]" style={{ color: visual.accent }}>
           Share studio
         </p>
-        <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
+        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.04em] sm:text-4xl">
           Collectible artwork
         </h2>
-        <p className="mt-1 font-serif text-base italic text-bone/75 sm:text-lg">
-          Four artworks · three formats
-          {total != null ? ` · ${formatNumber(total)} contributions` : ""}
-        </p>
       </div>
 
-      <div className="grid min-h-0 w-full max-w-full flex-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,0.85fr)] lg:items-start">
-        <div className="order-2 flex min-h-0 w-full flex-col lg:order-1">
+      {/* Preview-first: hero preview on top (mobile) / left (desktop) */}
+      <div className="grid min-h-0 w-full max-w-full flex-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)] lg:items-stretch">
+        <div className="order-1 flex min-h-0 w-full flex-col">
           <StudioPreview
             data={data}
             artifact={artifact}
@@ -107,117 +112,121 @@ export function Finale({
           />
         </div>
 
-        <div className="order-1 flex w-full max-w-full flex-col gap-4 overflow-x-hidden lg:order-2">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Artwork</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {ARTIFACTS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setArtifact(id)}
-                  className={`border px-2 py-2.5 text-left font-mono text-[10px] uppercase tracking-[0.1em] sm:text-[11px] ${
-                    artifact === id
-                      ? "border-acid bg-acid/15 text-acid"
-                      : "border-bone/25 text-bone/80"
-                  }`}
-                >
-                  {SHARE_ARTIFACT_LABELS[id]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {artifact === "achievement" && data.achievements.length > 0 ? (
+        <div className="order-2 flex w-full max-w-full flex-col gap-3 overflow-x-hidden lg:justify-between">
+          <div className="space-y-3">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">
-                Patch
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {data.achievements.map((item) => (
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Artwork</p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {ARTIFACTS.map((id) => (
                   <button
-                    key={item.id}
+                    key={id}
                     type="button"
-                    onClick={() => setAchievementId(item.id)}
-                    className={`border px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
-                      achievementId === item.id
+                    onClick={() => setArtifact(id)}
+                    aria-pressed={artifact === id}
+                    className={`border px-2 py-2 text-left font-mono text-[10px] uppercase tracking-[0.1em] ${
+                      artifact === id
                         ? "border-acid bg-acid/15 text-acid"
-                        : "border-bone/25"
+                        : "border-bone/25 text-bone/80"
                     }`}
                   >
-                    {item.title}
+                    {SHARE_ARTIFACT_LABELS[id]}
                   </button>
                 ))}
               </div>
             </div>
-          ) : null}
 
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Format</p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {FORMATS.map((item) => (
-                <button
-                  key={item.format}
-                  type="button"
-                  onClick={() => setFormat(item.format)}
-                  className={`border px-1 py-2 font-mono text-[10px] uppercase tracking-[0.1em] ${
-                    format === item.format
-                      ? "border-acid bg-acid/15 text-acid"
-                      : "border-bone/25"
-                  }`}
-                >
-                  <span className="block">{item.label}</span>
-                  <span className="block opacity-60">{item.ratio}</span>
-                </button>
-              ))}
+            {artifact === "achievement" && data.achievements.length > 0 ? (
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Card</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {data.achievements.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAchievementId(item.id)}
+                      aria-pressed={achievementId === item.id}
+                      className={`border px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                        achievementId === item.id
+                          ? "border-acid bg-acid/15 text-acid"
+                          : "border-bone/25"
+                      }`}
+                    >
+                      {item.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Format</p>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {FORMATS.map((item) => (
+                  <button
+                    key={item.format}
+                    type="button"
+                    onClick={() => setFormat(item.format)}
+                    aria-pressed={format === item.format}
+                    className={`border px-1 py-2 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                      format === item.format
+                        ? "border-acid bg-acid/15 text-acid"
+                        : "border-bone/25"
+                    }`}
+                  >
+                    <span className="block">{item.label}</span>
+                    <span className="block opacity-60">{item.ratio}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={download}
-            disabled={busy}
-            className="bg-acid px-4 py-3 font-display text-base font-bold text-ink"
-          >
-            {busy ? "Rendering…" : `↓ Download ${SHARE_ARTIFACT_LABELS[artifact]} PNG`}
-          </button>
-
-          <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
             <button
               type="button"
-              onClick={copyLink}
-              className="border border-bone/25 px-3 py-3 font-display text-sm font-bold"
+              onClick={download}
+              disabled={busy}
+              className="w-full bg-acid px-4 py-3 font-display text-base font-bold text-ink"
             >
-              {copied ? "Copied" : "Copy link"}
+              {busy ? "Rendering…" : `Download ${SHARE_ARTIFACT_LABELS[artifact]}`}
             </button>
-            <button
-              type="button"
-              onClick={nativeShare}
-              className="border border-bone/25 px-3 py-3 font-display text-sm font-bold"
-            >
-              Share
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={copyLink}
+                className="border border-bone/25 px-3 py-2.5 font-display text-sm font-bold"
+              >
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <button
+                type="button"
+                onClick={nativeShare}
+                className="border border-bone/25 px-3 py-2.5 font-display text-sm font-bold"
+              >
+                Share
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onOpenAnalytics}
+                className="font-mono text-[10px] uppercase tracking-[0.14em] text-acid underline decoration-acid/40 underline-offset-4"
+              >
+                Analytics
+              </button>
+              <button
+                type="button"
+                onClick={onReplay}
+                className="font-mono text-[10px] uppercase tracking-[0.14em] text-bone/60 underline decoration-bone/30 underline-offset-4"
+              >
+                Replay
+              </button>
+              <p className="ml-auto font-mono text-[10px] text-bone/45">
+                {snapshot.window.fromDate.slice(5)} – {snapshot.window.toDate.slice(5)}
+                {total != null ? ` · ${formatNumber(total)}` : ""}
+              </p>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onOpenAnalytics}
-            className="self-start border border-acid/40 bg-acid/10 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-acid"
-          >
-            Open detailed analytics
-          </button>
-          <button
-            type="button"
-            onClick={onReplay}
-            className="self-start font-mono text-[11px] uppercase tracking-[0.18em] text-bone/70 underline decoration-bone/30 underline-offset-4"
-          >
-            Replay story
-          </button>
-
-          <p className="font-mono text-[10px] leading-4 text-bone/50">
-            {snapshot.window.fromDate} – {snapshot.window.toDate}
-            {total != null ? ` · ${formatNumber(total)} contributions` : ""}
-          </p>
         </div>
       </div>
 
@@ -247,7 +256,7 @@ function StudioPreview({
   achievementId: string;
 }) {
   const areaRef = useRef<HTMLDivElement>(null);
-  const [area, setArea] = useState({ width: 320, height: 320 });
+  const [area, setArea] = useState({ width: 320, height: 420 });
 
   useEffect(() => {
     const node = areaRef.current;
@@ -260,7 +269,7 @@ function StudioPreview({
     const observer = new ResizeObserver(() => measure());
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [format]);
 
   const size = SHARE_SIZES[format];
   const scale = Math.max(
@@ -271,12 +280,17 @@ function StudioPreview({
   return (
     <div
       ref={areaRef}
-      className="flex min-h-[280px] w-full max-w-full flex-1 items-center justify-center overflow-x-hidden sm:min-h-[340px] lg:min-h-[520px]"
+      className="flex min-h-[min(42vh,340px)] w-full max-w-full flex-1 items-center justify-center overflow-x-hidden bg-ink/40 sm:min-h-[360px] lg:min-h-[560px]"
+      aria-label={`${SHARE_ARTIFACT_LABELS[artifact]} preview`}
     >
       <div
         data-testid="share-studio-preview"
-        className="max-w-full overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.65)]"
-        style={{ width: size.width * scale, height: size.height * scale }}
+        className="max-w-full overflow-hidden"
+        style={{
+          width: size.width * scale,
+          height: size.height * scale,
+          boxShadow: "0 24px 64px rgba(0,0,0,0.55)",
+        }}
       >
         <div
           style={{
