@@ -8,14 +8,26 @@ import {
   GitHubUpstreamError,
 } from "@/lib/github/errors";
 import { fetchGraphQlBundle, fetchPriorYearCalendar } from "@/lib/github/graphql";
+import {
+  breakdownFromSearchItems,
+  fetchPullRequestStatus,
+} from "@/lib/github/pullRequests";
 import { runIntelligence } from "@/lib/intelligence";
 import type { RepoCommitWeight } from "@/lib/intelligence/projectDna";
+import { planNarrative } from "@/lib/narrative";
 import { fetchProfile, fetchRepos } from "@/lib/github/rest";
 import { fetchSearchCollaboration } from "@/lib/github/search";
-import type { DataMode, RepoSummary, WrapData, WrapDiagnostics } from "@/lib/types";
+import type {
+  DataMode,
+  PullRequestStatusBreakdown,
+  RepoSummary,
+  WrapData,
+  WrapDiagnostics,
+} from "@/lib/types";
 import { isValidUsername, SUPPORTED_YEARS, yearRange } from "@/lib/validate";
 import { computeLanguages } from "./languages";
 import { computeRhythm } from "./rhythm";
+import { verifiedContributionTotal } from "./totals";
 
 export type BuildWrapInput = {
   username: string;
@@ -34,7 +46,7 @@ function inYear(iso: string, year: number): boolean {
 }
 
 function cacheKeyFor(input: BuildWrapInput, dataMode: DataMode, viewingSelf: boolean): string {
-  return `wrap:v3:${input.username.toLowerCase()}:${input.year}:${dataMode}:${viewingSelf ? "self" : "other"}`;
+  return `wrap:v5:${input.username.toLowerCase()}:${input.year}:${dataMode}:${viewingSelf ? "self" : "other"}`;
 }
 
 function withCacheDiagnostics(wrap: WrapData, cache: WrapDiagnostics["cache"]): WrapData {
@@ -126,7 +138,8 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
         viewingSelf ? 8 : 6,
       );
       days = graph.days.filter((day) => day.date.startsWith(String(year)));
-      total = graph.total;
+      // Canonical total = sum of year-filtered days so every surface shares one number.
+      total = verifiedContributionTotal(days, graph.total);
       commits = graph.commits;
       issues = graph.issues;
       pullRequests = graph.pullRequests;
@@ -154,8 +167,8 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
       range.fromDate,
       range.toDate,
     );
-    days = calendar.days;
-    total = calendar.total;
+    days = calendar.days.filter((day) => day.date.startsWith(String(year)));
+    total = verifiedContributionTotal(days, calendar.total);
     contributionSource = "public-calendar";
     const repoResult = await fetchRepos(profile.login, auth, token ? 8 : 3);
     repos = repoResult.repos;
@@ -190,6 +203,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
     externalRepos: [] as string[],
     externalHits: [] as { repo: string; author: string | null }[],
   };
+  let pullRequestStatus: PullRequestStatusBreakdown | null = null;
   let collabSource: WrapData["collaboration"]["source"] =
     contributionSource === "graphql" ? "graphql" : "search";
 
@@ -207,6 +221,27 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
     limitations.push(
       "External repositories come from the contribution collection in the same GraphQL request. Search was not called.",
     );
+    if (token) {
+      try {
+        pullRequestStatus = await fetchPullRequestStatus(
+          profile.login,
+          year,
+          range.fromDate,
+          range.toDate,
+          { token },
+        );
+        search.mergedPullRequests = pullRequestStatus.merged;
+        if (pullRequestStatus.submitted != null) {
+          // Prefer authored PR census when GraphQL contribution total disagrees.
+          search.pullRequests = pullRequestStatus.submitted;
+          pullRequests = pullRequestStatus.submitted;
+        }
+      } catch {
+        limitations.push(
+          "Pull request status breakdown (merged / open / closed) could not be loaded from GraphQL.",
+        );
+      }
+    }
   } else {
     const searched = await fetchSearchCollaboration(
       profile.login,
@@ -227,16 +262,21 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
     pullRequests = searched.pullRequests;
     issues = null;
     reviews = null;
+    pullRequestStatus = breakdownFromSearchItems(
+      searched.pullRequests,
+      searched.pullRequestItems,
+    );
+    search.mergedPullRequests = pullRequestStatus.merged;
     collabSource = searched.failures.length && searched.pullRequests == null && searched.externalHits.length === 0
       ? "unavailable"
       : "search";
     if (searched.failures.length) {
       limitations.push(
-        "Some Search requests failed and were skipped. Issue, review, and merged counts are omitted so a wrap stays within two Search calls.",
+        "Some Search requests failed and were skipped. Issue and review counts are omitted so a wrap stays within two Search calls.",
       );
     } else {
       limitations.push(
-        "Public mode uses two Search requests: pull request total and external pull requests. Issue, review, and merged counts are omitted.",
+        "Public mode uses two Search requests: pull request total and external pull requests. Merged / open / closed counts reflect the Search sample when available.",
       );
     }
   }
@@ -251,6 +291,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
   const totalStars = originals.reduce((sum, repo) => sum + repo.stars, 0);
   const languages = computeLanguages(repos);
   const rhythm = computeRhythm(days);
+  // Keep the full launch count for storytelling; UI lists stay capped below.
 
   const emptyYear =
     (total ?? 0) === 0 &&
@@ -279,7 +320,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
     rhythm,
     languages,
     shipped: {
-      newRepos: newRepos.slice(0, 8),
+      newRepos: newRepos.slice(0, 24),
       topRepos,
       totalStars,
       originalRepoCount: originals.length,
@@ -292,6 +333,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
       externalPullRequests: search.externalPullRequests,
       externalRepos: search.externalRepos,
       source: collabSource,
+      pullRequestStatus,
     },
     emptyYear,
   };
@@ -310,7 +352,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
           { token },
         );
         previousDays = calendar?.days ?? null;
-        previousTotal = calendar?.total ?? null;
+        previousTotal = verifiedContributionTotal(previousDays ?? [], calendar?.total ?? null);
       } else {
         const calendar = await fetchPublicCalendar(
           profile.login,
@@ -318,8 +360,8 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
           prior.fromDate,
           prior.toDate,
         );
-        previousDays = calendar.days;
-        previousTotal = calendar.total;
+        previousDays = calendar.days.filter((day) => day.date.startsWith(String(year - 1)));
+        previousTotal = verifiedContributionTotal(previousDays, calendar.total);
       }
     } catch {
       limitations.push(
@@ -347,13 +389,29 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
     previousTotal,
   });
 
+  const narrative = planNarrative({
+    year,
+    login: profile.login,
+    tenureLabel: draft.tenureLabel,
+    emptyYear,
+    contributions: draft.contributions,
+    shipped: draft.shipped,
+    languages,
+    repos,
+    achievements: intelligence.achievements,
+    collaboration: draft.collaboration,
+    intelligence: intelligence.report,
+    archetype: intelligence.archetype,
+  });
+
   return {
     ...draft,
     limitations,
     achievements: intelligence.achievements,
     archetype: intelligence.archetype,
     intelligence: intelligence.report,
-    slides: emptyYear ? ["opening", "empty", "finale"] : intelligence.slides,
+    narrative,
+    slides: narrative.slides,
   };
 }
 

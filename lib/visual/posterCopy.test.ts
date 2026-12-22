@@ -45,6 +45,7 @@ function base(overrides: Partial<WrapData> = {}): WrapData {
       externalPullRequests: null,
       externalRepos: [],
       source: "unavailable",
+      pullRequestStatus: null,
     },
     archetype: {
       id: "serial-launcher",
@@ -56,6 +57,18 @@ function base(overrides: Partial<WrapData> = {}): WrapData {
     achievements: [],
     emptyYear: false,
     slides: ["finale"],
+    narrative: {
+      chapters: [],
+      slides: ["finale"],
+      claimedHeadlines: [],
+      peakWeek: null,
+      universe: [],
+      openSource: null,
+      interest: null,
+      identityNarrative: "",
+      posterHighlights: [],
+      verifiedTotal: 100,
+    },
     intelligence: {
       rhythm: {
         weeks: [],

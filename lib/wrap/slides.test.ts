@@ -66,6 +66,18 @@ function base(overrides: Partial<WrapData> = {}): Omit<WrapData, "slides"> {
     },
     achievements: [],
     emptyYear: true,
+    narrative: {
+      chapters: [],
+      slides: ["opening", "empty", "finale"],
+      claimedHeadlines: [],
+      peakWeek: null,
+      universe: [],
+      openSource: null,
+      interest: null,
+      identityNarrative: "",
+      posterHighlights: [],
+      verifiedTotal: 0,
+    },
     intelligence: undefined as never,
     ...overrides,
   };

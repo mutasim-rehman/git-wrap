@@ -6,7 +6,10 @@ type SearchResponse = {
   total_count: number;
   items: {
     repository_url: string;
+    html_url?: string;
     title: string;
+    state?: string;
+    created_at?: string;
     user?: { login: string } | null;
     pull_request?: { merged_at: string | null };
   }[];
@@ -20,6 +23,8 @@ export type SearchCollaboration = {
   externalPullRequests: number | null;
   externalRepos: string[];
   externalHits: { repo: string; author: string | null }[];
+  /** Raw Search items for partial PR status sampling (public mode). */
+  pullRequestItems: SearchResponse["items"];
   failures: string[];
 };
 
@@ -103,6 +108,7 @@ export async function fetchSearchCollaboration(
     externalPullRequests: external?.total_count ?? null,
     externalRepos: [...new Set(externalHits.map((item) => item.repo))],
     externalHits,
+    pullRequestItems: external?.items ?? [],
     failures,
   };
 }

@@ -1,10 +1,22 @@
 import type { WrapData } from "@/lib/types";
 
 /**
- * Crisp 1–2 sentence poster body. Never mid-sentence ellipsis truncation.
- * Prefers absolute before/after means when the top insight has them.
+ * Crisp poster body grounded in the narrative plan.
+ * Prefers distinct poster highlights over repeating a single insight.
  */
 export function posterTakeaway(data: WrapData): string {
+  if (data.narrative?.identityNarrative) {
+    const text = data.narrative.identityNarrative;
+    if (text.length <= 180) return text.endsWith(".") ? text : `${text}.`;
+    const sentences = text.match(/[^.!?]+[.!?]+/g)?.map((part) => part.trim()) ?? [];
+    if (sentences[0]) return sentences[0];
+  }
+
+  const lead = data.narrative?.posterHighlights?.[0];
+  if (lead) {
+    return `${lead.value} — ${lead.label}${lead.detail ? ` (${lead.detail})` : ""}.`;
+  }
+
   const insight = data.intelligence.surprising;
   if (!insight) {
     return data.archetype.rationale || "Verified GitHub activity, nothing invented.";
@@ -24,21 +36,11 @@ export function posterTakeaway(data: WrapData): string {
         ? `Before ${when}: ${evidence.before}/week. After: ${evidence.after}/week — measured against your own earlier weeks.`
         : `Before: ${evidence.before}/week. After: ${evidence.after}/week — measured against your own earlier weeks.`;
     }
-
-    if (insight.archetypeTheme === "personal-rhythm") {
-      return `Baseline ${evidence.before} → ${evidence.after} on this developer's own days — not a generic calendar claim.`;
-    }
-
-    return `Moved from ${evidence.before} to ${evidence.after}, measured against this developer's own baseline.`;
   }
 
   const source = insight.whyItMatters || insight.interpretation || insight.discovery;
   const sentences = source.match(/[^.!?]+[.!?]+/g)?.map((part) => part.trim()) ?? [];
-  if (sentences.length >= 2 && sentences[0].length + sentences[1].length <= 170) {
-    return `${sentences[0]} ${sentences[1]}`;
-  }
   if (sentences.length >= 1) return sentences[0];
-  // Complete fragment fallback — no ellipsis cut.
   if (source.length <= 160) return source.endsWith(".") ? source : `${source}.`;
   return insight.discovery.endsWith(".") ? insight.discovery : `${insight.discovery}.`;
 }

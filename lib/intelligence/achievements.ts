@@ -25,8 +25,8 @@ export function hiddenAchievements(input: {
     earned.push({
       id: "outlier-week",
       title: "Outlier Week",
-      description: "One week sat more than 3.5 modified Z-scores above the weekly median.",
-      evidence: `Week of ${outlier.date}: ${outlier.count} contributions, modified Z ${outlier.modifiedZ}`,
+      description: "One week towered far above your own typical week.",
+      evidence: `Week of ${outlier.date}: ${outlier.count} contributions`,
     });
   }
 

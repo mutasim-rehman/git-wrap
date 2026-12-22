@@ -340,5 +340,6 @@ export async function fetchPriorYearCalendar(
     }
   }
   days.sort((a, b) => a.date.localeCompare(b.date));
-  return { total: calendar.totalContributions, days };
+  const daySum = days.reduce((sum, day) => sum + day.count, 0);
+  return { total: days.length ? daySum : calendar.totalContributions, days };
 }

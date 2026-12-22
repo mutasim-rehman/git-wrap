@@ -180,7 +180,7 @@ export function CollabNetwork({
       <p className="mt-1 shrink-0 font-mono text-xs uppercase tracking-[0.14em] opacity-80 sm:text-sm">
         {selected
           ? `${selected.label} · weight ${selected.weight} · ${selected.kind}`
-          : "Labels stay visible. Hover a node for weight detail."}
+          : "Tap a node for weight detail."}
       </p>
     </div>
   );

@@ -196,8 +196,8 @@ export function ContributionLandscape({
         {scrub
           ? `Week of ${scrub.start} · ${scrub.count} contributions`
           : change
-            ? "Scrub weeks. Shaded bands mark the before / after regime."
-            : "Scrub weeks. Vermilion marks outlier peaks."}
+            ? "Tap a week to inspect. Shaded bands mark before / after."
+            : "Tap a week to inspect. Vermilion marks outlier peaks."}
       </p>
     </div>
   );

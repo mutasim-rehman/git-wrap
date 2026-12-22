@@ -99,8 +99,37 @@ export type SlideId =
   | "constellation"
   | "fingerprint"
   | "insight"
+  | "peak-week"
+  | "universe"
+  | "opensource"
+  | "identity"
+  | "interest"
   | "empty"
   | "finale";
+
+export type PullRequestStatus = "submitted" | "merged" | "open" | "closed";
+
+export type PullRequestSample = {
+  title: string;
+  repo: string;
+  url: string;
+  status: "merged" | "open" | "closed";
+  createdAt: string;
+  mergedAt: string | null;
+};
+
+export type PullRequestStatusBreakdown = {
+  /** Authored / submitted PRs in the year window. */
+  submitted: number | null;
+  merged: number | null;
+  open: number | null;
+  closed: number | null;
+  samples: PullRequestSample[];
+  source: MetricSource;
+  /** False when counts are sampled (public Search page) rather than a full census. */
+  complete: boolean;
+  note?: string;
+};
 
 export type WrapData = {
   year: number;
@@ -111,6 +140,7 @@ export type WrapData = {
   profile: GitHubProfile;
   tenureLabel: string;
   contributions: {
+    /** Verified year total — always equals sum(days) when days are present. */
     total: number | null;
     source: MetricSource;
     commits: number | null;
@@ -136,11 +166,13 @@ export type WrapData = {
     externalPullRequests: number | null;
     externalRepos: string[];
     source: MetricSource;
+    pullRequestStatus?: PullRequestStatusBreakdown | null;
   };
   archetype: Archetype;
   achievements: Achievement[];
   emptyYear: boolean;
   slides: SlideId[];
+  narrative: import("@/lib/narrative/types").NarrativePlan;
   intelligence: import("@/lib/intelligence/types").IntelligenceReport;
   diagnostics?: WrapDiagnostics;
 };

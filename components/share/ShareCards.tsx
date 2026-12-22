@@ -3,11 +3,10 @@
 import { formatNumber } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
-import { FINGERPRINT_AXES } from "@/lib/intelligence/fingerprint";
+import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { archetypeVisual, BONE, INK, VERMILION } from "@/lib/visual/archetypeTheme";
-import { buildFingerprintArt } from "@/lib/visual/fingerprintArt";
-import type { ArtLayer } from "@/lib/visual/fingerprintArt";
-import { posterTakeaway } from "@/lib/visual/posterCopy";
+import { buildDeveloperEmblem } from "@/lib/visual/developerEmblem";
+import type { EmblemLayer } from "@/lib/visual/developerEmblem";
 
 export type ShareFormat = "square" | "story" | "landscape";
 
@@ -33,78 +32,50 @@ function fit(text: string, width: number, max: number, glyph = 0.82) {
   return Math.min(max, Math.floor(width / (Math.max(text.length, 1) * glyph)));
 }
 
-function ArtSvg({
-  layers,
-  size,
-}: {
-  layers: ArtLayer[];
-  size: number;
-}) {
+function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
       {layers.map((layer, index) => {
-        switch (layer.kind) {
-          case "rect":
-            return (
-              <rect
-                key={index}
-                x={layer.x}
-                y={layer.y}
-                width={layer.w}
-                height={layer.h}
-                fill={layer.fill}
-                opacity={layer.opacity ?? 1}
-              />
-            );
-          case "circle":
-            return (
-              <circle
-                key={index}
-                cx={layer.cx}
-                cy={layer.cy}
-                r={layer.r}
-                fill={layer.fill ?? "none"}
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-              />
-            );
-          case "line":
-            return (
-              <line
-                key={index}
-                x1={layer.x1}
-                y1={layer.y1}
-                x2={layer.x2}
-                y2={layer.y2}
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-              />
-            );
-          case "polygon":
-            return (
-              <polygon
-                key={index}
-                points={layer.points}
-                fill={layer.fill ?? "none"}
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-              />
-            );
-          case "path":
-            return (
-              <path
-                key={index}
-                d={layer.d}
-                fill={layer.fill ?? "none"}
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-              />
-            );
+        if (layer.kind === "circle") {
+          return (
+            <circle
+              key={index}
+              cx={layer.cx}
+              cy={layer.cy}
+              r={layer.r}
+              fill={layer.fill ?? "none"}
+              stroke={layer.stroke}
+              strokeWidth={layer.strokeWidth}
+              opacity={layer.opacity ?? 1}
+            />
+          );
         }
+        if (layer.kind === "ring") {
+          return (
+            <circle
+              key={index}
+              cx={layer.cx}
+              cy={layer.cy}
+              r={layer.r}
+              fill="none"
+              stroke={layer.stroke}
+              strokeWidth={layer.strokeWidth}
+              opacity={layer.opacity ?? 1}
+              strokeDasharray={layer.dash}
+            />
+          );
+        }
+        return (
+          <path
+            key={index}
+            d={layer.d}
+            fill={layer.fill ?? "none"}
+            stroke={layer.stroke}
+            strokeWidth={layer.strokeWidth}
+            opacity={layer.opacity ?? 1}
+            fillRule={layer.fillRule}
+          />
+        );
       })}
     </svg>
   );
@@ -119,19 +90,22 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
   const inner = width - (pad + border) * 2;
 
   const visual = archetypeVisual(data.archetype.id);
-  const insight = data.intelligence.surprising;
-  const heroValue = insight?.heroMetric.value ?? (data.contributions.total != null ? formatNumber(data.contributions.total) : data.archetype.title);
-  const heroUnit =
-    insight?.heroMetric.unit ??
-    (data.contributions.total != null ? `contributions in ${data.year}` : "archetype");
-  const discovery =
-    insight?.discovery ??
-    insight?.headline ??
-    `${data.archetype.title} — ${data.archetype.tagline}`;
-  const takeaway = posterTakeaway(data);
+  const highlights = data.narrative.posterHighlights;
+  const total = wrapContributionTotal(data) ?? data.narrative.verifiedTotal;
+  const lead = highlights[0];
+  const heroValue = lead?.value ?? (total != null ? formatNumber(total) : data.archetype.title);
+  const heroUnit = lead?.detail ?? (total != null ? `verified contributions · ${data.year}` : "archetype");
+  const discovery = lead?.label ?? data.archetype.title;
+  const takeaway = (() => {
+    const text = data.narrative.identityNarrative || data.archetype.tagline;
+    const sentences = text.match(/[^.!?]+[.!?]+/g)?.map((part) => part.trim()) ?? [];
+    if (sentences[0] && sentences[0].length <= 140) return sentences[0];
+    if (text.length <= 140) return text.endsWith(".") ? text : `${text}.`;
+    return `${data.archetype.tagline}${data.archetype.tagline.endsWith(".") ? "" : "."}`;
+  })();
 
-  const glyphSize = wide ? 220 : story ? 420 : 340;
-  const layers = buildFingerprintArt({
+  const glyphSize = wide ? 200 : story ? 380 : 300;
+  const layers = buildDeveloperEmblem({
     size: glyphSize,
     seed: `${data.profile.login}-${data.year}`,
     axes: data.intelligence.fingerprint.axes,
@@ -139,26 +113,19 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
     secondary: visual.secondary,
     ink: INK,
     bone: BONE,
-    motif: visual.motif,
   });
 
   const languages = data.languages.slice(0, story ? 5 : wide ? 3 : 4);
+  // Keep the metric row distinct from the hero highlight.
+  const secondary = highlights.filter((item) => item.value !== lead?.value).slice(0, 2);
   const metrics = [
-    { label: "Contributions", value: data.contributions.total },
-    { label: "Longest streak", value: data.rhythm?.longestStreak, suffix: "d" },
-    { label: "Active days", value: data.rhythm?.activeDays },
-  ].filter((item) => item.value != null && item.value > 0) as {
-    label: string;
-    value: number;
-    suffix?: string;
-  }[];
-
-  const topAxes = FINGERPRINT_AXES.map((axis) => ({
-    axis,
-    value: data.intelligence.fingerprint.axes[axis],
-  }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 3);
+    { label: "Contributions", value: total != null ? formatNumber(total) : null, raw: true as const },
+    ...secondary.map((item) => ({
+      label: item.detail.slice(0, 28) || item.label.slice(0, 22),
+      value: item.value,
+      raw: true as const,
+    })),
+  ].filter((item) => item.value != null && String(item.value).length > 0);
 
   const masthead = (
     <div
@@ -217,7 +184,6 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
         <div
           style={{
             marginTop: 8,
-            alignSelf: "flex-start",
             display: "inline-block",
             background: VERMILION,
             color: INK,
@@ -234,9 +200,7 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
 
   const heroBlock = (
     <div>
-      <div style={{ ...labelStyle, fontSize: wide ? 12 : 16, marginBottom: 8 }}>
-        {insight ? "Top discovery" : "Year mark"}
-      </div>
+      <div style={{ ...labelStyle, fontSize: wide ? 12 : 16, marginBottom: 8 }}>{discovery}</div>
       <div
         style={{
           fontSize: fit(String(heroValue), inner * (wide ? 0.42 : 0.7), wide ? 96 : story ? 160 : 120, 0.7),
@@ -248,7 +212,16 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
       >
         {heroValue}
       </div>
-      <div style={{ marginTop: 8, fontFamily: MONO, fontSize: wide ? 14 : 18, letterSpacing: "0.12em", textTransform: "uppercase", opacity: 0.75 }}>
+      <div
+        style={{
+          marginTop: 8,
+          fontFamily: MONO,
+          fontSize: wide ? 14 : 18,
+          letterSpacing: "0.12em",
+          textTransform: "uppercase",
+          opacity: 0.75,
+        }}
+      >
         {heroUnit}
       </div>
       <div
@@ -256,20 +229,10 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
           marginTop: wide ? 12 : 18,
           fontFamily: SERIF,
           fontStyle: "italic",
-          fontSize: wide ? 22 : story ? 36 : 28,
-          lineHeight: 1.2,
-          maxWidth: wide ? inner * 0.48 : inner,
-        }}
-      >
-        {discovery}
-      </div>
-      <div
-        style={{
-          marginTop: wide ? 10 : 14,
-          fontSize: wide ? 16 : story ? 24 : 20,
-          lineHeight: 1.35,
-          opacity: 0.85,
-          maxWidth: wide ? inner * 0.48 : inner * 0.92,
+          fontSize: wide ? 20 : story ? 32 : 24,
+          lineHeight: 1.25,
+          maxWidth: wide ? inner * 0.5 : inner * 0.95,
+          opacity: 0.9,
         }}
       >
         {takeaway}
@@ -312,45 +275,44 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
     </div>
   ) : null;
 
-  const metricRow = metrics.length ? (
+  const metricRow = (
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: `repeat(${Math.min(metrics.length, wide ? 3 : story ? 3 : 3)}, minmax(0,1fr))`,
+        gridTemplateColumns: `repeat(${Math.min(Math.max(metrics.length, 1), 3)}, minmax(0,1fr))`,
         gap: wide ? 12 : 20,
       }}
     >
-      {metrics.map((metric) => (
+      {metrics.slice(0, 3).map((metric) => (
         <div key={metric.label} style={{ borderTop: RULE, paddingTop: 10 }}>
           <div style={{ ...labelStyle, fontSize: wide ? 10 : 13 }}>{metric.label}</div>
-          <div style={{ marginTop: 4, fontSize: wide ? 28 : story ? 48 : 36, fontWeight: 800 }}>
-            {formatNumber(metric.value)}
-            {metric.suffix ?? ""}
+          <div style={{ marginTop: 4, fontSize: wide ? 26 : story ? 44 : 32, fontWeight: 800 }}>
+            {String(metric.value)}
           </div>
         </div>
       ))}
     </div>
-  ) : null;
-
-  const axisRow = (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: wide ? 10 : 14 }}>
-      {topAxes.map((item) => (
-        <div
-          key={item.axis}
-          style={{
-            border: `1px solid ${visual.accent}55`,
-            padding: wide ? "6px 10px" : "8px 12px",
-            fontFamily: MONO,
-            fontSize: wide ? 12 : 16,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-          }}
-        >
-          {item.axis} {item.value}
-        </div>
-      ))}
-    </div>
   );
+
+  const highlightChips =
+    secondary.length > 0 ? (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: wide ? 10 : 12 }}>
+        {secondary.map((item) => (
+          <div
+            key={item.label}
+            style={{
+              border: `1px solid ${visual.accent}55`,
+              padding: wide ? "6px 10px" : "8px 12px",
+              fontFamily: MONO,
+              fontSize: wide ? 12 : 15,
+              letterSpacing: "0.06em",
+            }}
+          >
+            {item.value} · {item.detail}
+          </div>
+        ))}
+      </div>
+    ) : null;
 
   const footer = (
     <div
@@ -368,7 +330,7 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
     </div>
   );
 
-  const art = <ArtSvg layers={layers} size={glyphSize} />;
+  const art = <EmblemSvg layers={layers} size={glyphSize} />;
 
   return (
     <div
@@ -400,7 +362,7 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
           </div>
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "flex-end" }}>{art}</div>
-            {axisRow}
+            {highlightChips}
             {languageBar}
           </div>
         </div>
@@ -420,7 +382,7 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
             {heroBlock}
             <div style={{ justifySelf: story ? "center" : "end" }}>{art}</div>
           </div>
-          {axisRow}
+          {highlightChips}
           {metricRow}
           {languageBar}
         </>

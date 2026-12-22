@@ -39,6 +39,7 @@ describe("search budget", () => {
     expect(result.issues).toBeNull();
     expect(result.reviews).toBeNull();
     expect(result.mergedPullRequests).toBeNull();
+    expect(result.pullRequestItems).toEqual([]);
     expect(result.failures.length).toBeGreaterThan(0);
   });
 

@@ -1,6 +1,78 @@
 # GitWrap progress log
 
-Runtime date for live validation in cycle 1: **2026-12-21** (UTC). Branch: `cursor/gitwrap-2026-wrapped-222a`. Pull request #1 was not merged.
+Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-2026-wrapped-222a`. Pull request #1 was not merged.
+
+---
+
+## Cycle 4 — product-level redesign (2026-12-22)
+
+### Why
+
+Cycle 3’s intelligence engine was strong, but the Wrapped story repeated `+446%` across Landscape / Evolution / What Stood Out / Poster, leaked statistical jargon into the primary experience, kept every slide on ink, and showed inconsistent contribution totals between slides and PNG exports.
+
+### Architecture: Story ↔ Analytics
+
+Two distinct modes, toggled from the wrap top bar and finale (`?mode=analytics`):
+
+1. **Story Mode (default)** — color-blocked editorial chapters, personalized headlines, zero p-values / modified Z / rank-biserial / Gini / CV / 0–100 rating bars.
+2. **Detailed Analytics Mode** — weekly landscape with before/after means, effect sizes, permutation p, fingerprint formulas, PR status table, lifecycle, methodology notes.
+
+### Narrative planner (`lib/narrative/`)
+
+- `planNarrative` builds a deduplicated chapter sequence with a hard anti-repetition rule: each primary `headlineKey` (e.g. `pace-shift`, `yoy-growth`, `peak-week`) headlines at most one chapter.
+- For `@mutasim-rehman` 2026, YoY (`12×`) won the Evolution chapter; pace-shift did **not** also headline.
+- Cross-metric links:
+  - Peak week `2026-11-09`–`15` (207 contributions) → driving repos created that week.
+  - External repos grouped into ecosystems (Python Data/ML includes PyTorch, pandas, SciPy, Polars; Systems/Infra includes Apache, NVIDIA).
+  - PR status census in token mode: submitted / merged / open / closed (never conflated).
+- Personalized headlines only — no “What stood out” / “Contribution Landscape”.
+
+### Contribution total integrity
+
+- Root cause: GraphQL `totalContributions` could disagree with year-filtered `days[]` sums used by YoY/rhythm/exports.
+- Fix: `verifiedContributionTotal(days, headline)` prefers `sum(days)`; `buildWrap` assigns that to `contributions.total`; narrative, slides, analytics, and share cards all read the same helper.
+- Live check for `@mutasim-rehman`: `total === daySum === narrative.verifiedTotal === 2090`.
+
+### Visual system
+
+- Color-blocked chapters: Acid opening/identity, Vermilion peak week, Bone universe, Ink+lime OSS, Cobalt collectibles, Paper interest.
+- Radar chart replaced by sculptural generative `DeveloperEmblem` (orbital/spirograph rings seeded by fingerprint axes).
+- Individually designed SVG `AchievementMedal` emblems per badge id.
+- Share posters lead with distinct narrative highlights + emblem; complete sentences (no mid-cut `…`).
+- Mobile: tap-to-inspect copy everywhere; finale uses `overflow-x-hidden` / `max-w-full` — Playwright asserted `scrollWidth <= innerWidth` on every mobile slide.
+
+### PR status
+
+- Token/OAuth: GraphQL `user.pullRequests` pagination (0 Search) → complete submitted/merged/open/closed + sample titles.
+- Public: ≤2 Search calls; merged/open/closed from the sample page, labeled incomplete.
+
+### Verification
+
+- `npx eslint app components lib --max-warnings=0`
+- `npx tsc --noEmit`
+- `npm test` — 55 tests (planner anti-repetition, PR breakdown, contribution consistency)
+- `npm run build` + `npm run start`
+- Production Playwright: 0 console errors, 0 mobile horizontal overflows
+
+### Artifacts
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/mobile-01-a-year-of-building.png` |
+| `/opt/cursor/artifacts/mobile-02-12-your-previous-self.png` |
+| `/opt/cursor/artifacts/mobile-03-the-week-you-went-into-overdrive.png` |
+| `/opt/cursor/artifacts/mobile-04-24-new-repositories.png` |
+| `/opt/cursor/artifacts/mobile-05-beyond-your-own-repos.png` |
+| `/opt/cursor/artifacts/mobile-06-serial-launcher.png` |
+| `/opt/cursor/artifacts/mobile-07-collectibles-unlocked.png` |
+| `/opt/cursor/artifacts/mobile-finale-poster.png` |
+| `/opt/cursor/artifacts/desktop-01-opening.png` |
+| `/opt/cursor/artifacts/desktop-03-peak-week.png` |
+| `/opt/cursor/artifacts/desktop-04-opensource.png` |
+| `/opt/cursor/artifacts/desktop-05-identity.png` |
+| `/opt/cursor/artifacts/desktop-07-analytics.png` |
+| `/opt/cursor/artifacts/share-square.png` |
+| `/opt/cursor/artifacts/share-story.png` |
 
 ---
 
@@ -45,64 +117,4 @@ Runtime date for live validation in cycle 1: **2026-12-21** (UTC). Branch: `curs
 
 ## Cycle 2 — visual storytelling (2026-12-21)
 
-### Design decisions
-
-- **Full-bleed widescreen shell.** Removed the phone-width card floating in a black void on desktop. `WrapExperience` now fills the viewport with a max-width editorial frame (`1440px`), archetype-tinted radial washes, a crisp segmented progress bar, and tactile Prev/Next + keyboard navigation. Mobile stays edge-to-edge vertical.
-- **Three-question contract on every intelligence slide.** `StoryFrame` structures discovery (oversized hero / `HeroStat`), why (16–19px editorial serif against the personal baseline), and evidence (purpose-built viz + expandable `HOW THIS WAS CALCULATED` drawer that surfaces before/after, p-value, and effect size).
-- **Four reinvented visualizations.**
-  1. **Contribution Landscape** — SVG ribbon with path draw-in, shaded before/after regime bands, absolute means (`Before X/wk → After Y/wk`), inflection marker, outlier peaks, week scrub.
-  2. **Generative fingerprint art** — deterministic procedural SVG from the 8 orthogonal axes + archetype motif seed (`lib/visual/fingerprintArt.ts`), paired with full-label trait bars (Cadence, Intensity, Breadth, Collaboration, Longevity, Exploration, Focus, Momentum). No cryptic 4-letter labels.
-  3. **Project DNA lifecycle timeline** — horizontal lifespan bands with repo names, languages, status legend (launched / maintained / revived), right-censoring called out for nascent launches.
-  4. **Labeled collaboration network** — owner and repo labels visible by default, weighted edges, summary of external counts; still skipped under 3 external nodes.
-- **Archetype visual system.** `lib/visual/archetypeTheme.ts` maps each archetype to accent/secondary colors, desktop layout (`split-left` / `split-right` / `band-hero` / `poster-stack`), and a procedural motif so Serial Launcher and Steady Craft (and the rest) visibly differ.
-- **Discovery-led poster.** Share cards (`1080×1080`, `1080×1920`, `1200×630`) lead with the #1 surprising discovery (`heroMetric` + takeaway) and the generative fingerprint emblem, then verified metrics and language bar — not a generic 5-stat card.
-- **CSP.** `connect-src` allows `https://avatars.githubusercontent.com` so `html-to-image` can paint avatars into PNG exports without violating the policy.
-- **Archetype copy.** Rationales are human editorial lines; formulas stay in the evidence drawer / `FINGERPRINT_GUIDE`, not in the hero narrative.
-
-### Critique iterations
-
-1. First desktop pass eliminated the phone card; landscape hero (`+446%`) and before/after bands read clearly at 1440×900.
-2. Fingerprint slide initially dumped formula strings from `fingerprint.evidence.*` into the why column — replaced with archetype editorial rationales; trait bars keep the numeric proof.
-3. Finale poster preview collapsed to an empty void (flex height → scale 0) and PNG export failed under CSP (`connect-src 'self'` blocked avatar fetch). Fixed preview sizing + CSP; re-verified square/story/landscape downloads with zero clipping.
-4. Motifs for Steady Craft vs Serial Launcher were too similar (both heavy horizontal bands). Steady Craft now uses ledger lines; Serial Launcher keeps launch-step stripes; Flagship keeps the cross-axis; Burst keeps rays.
-5. Mobile (390×844) landscape and fingerprint re-checked for overflow and touch targets; story remains a vertical stack with the same three-question order.
-
-### Accessibility / contrast
-
-- Progress segments, Prev/Next, Pause (`aria-pressed`), evidence (`aria-expanded`), and network/timeline nodes remain keyboard-reachable.
-- Hero numbers and body copy sit on ink/paper with acid or vermilion accents; supporting text bumped to ~16–19px.
-- Fingerprint SVG exposes an `aria-label` listing the strongest axes; landscape and timeline name their data.
-- `prefers-reduced-motion` still short-circuits Framer Motion path draw-in.
-- Focus ring remains the acid outline via `:focus-visible`.
-
-### Visual verification artifacts
-
-Playwright, desktop `1440×900` and mobile `390×844`, profiles `mutasim-rehman` (Serial Launcher) and `torvalds` (Steady Craft):
-
-| File | What |
-| --- | --- |
-| `/opt/cursor/artifacts/01-desktop-landscape-mutasim.png` | Contribution Landscape, +% hero, regime bands |
-| `/opt/cursor/artifacts/02-desktop-fingerprint-mutasim.png` | Generative fingerprint + trait bars |
-| `/opt/cursor/artifacts/03-desktop-project-dna-mutasim.png` | Project DNA lifecycle timeline |
-| `/opt/cursor/artifacts/04-desktop-collab-network-mutasim.png` | Labeled collaboration network |
-| `/opt/cursor/artifacts/05-desktop-discovery-poster-finale-mutasim.png` | Discovery-led finale + poster preview |
-| `/opt/cursor/artifacts/06-mobile-landscape-mutasim.png` | Mobile landscape |
-| `/opt/cursor/artifacts/07-mobile-fingerprint-mutasim.png` | Mobile fingerprint |
-| `/opt/cursor/artifacts/08-desktop-fingerprint-torvalds-steady-craft.png` | Contrasting Steady Craft composition |
-| `/opt/cursor/artifacts/09-desktop-landscape-torvalds.png` | Torvalds landscape (steady, no pace-shift band) |
-| `/opt/cursor/artifacts/10-share-square.png` | 1080×1080 discovery poster export |
-
-PNG exports for story and landscape formats also rendered cleanly during the same pass. Dev-only Next.js “1 Issue” badge is React `eval` under CSP in development; production builds do not need `unsafe-eval`.
-
-### Verification
-
-- `npx eslint app components lib --max-warnings=0`
-- `npx tsc --noEmit`
-- `npm test` — 47 tests
-- `npm run build`
-
----
-
-## Cycle 1 — statistics, API, validation (summary)
-
-Cycle 1 locked the analytical contract: matched YoY windows, gated pace shifts with effect size + permutation p, orthogonal fingerprint axes, Kaplan–Meier lifespan with right-censoring, personal baselines, insight fields (`discovery`, `whyItMatters`, `evidence`, `heroMetric`, `archetypeTheme`), Search cut to ≤2 public / 0 token, LRU + singleflight, security headers. Synthetic + 20-profile live tables remain the ground truth for those modules. See git history `085bf03` / `471de48` for the full cycle 1 audit notes.
+See git history for Cycle 2 design decisions (full-bleed shell, three-question intelligence slides, generative fingerprint art, discovery-led posters).

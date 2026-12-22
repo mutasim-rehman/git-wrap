@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnalyticsMode } from "@/components/analytics/AnalyticsMode";
 import { formatReset } from "@/lib/format";
 import type { SlideId, WrapData, WrapError } from "@/lib/types";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
 import { Finale } from "./Finale";
 import { SlideView, slideTheme } from "./slides";
 
-const SLIDE_MS = 8000;
+const SLIDE_MS = 8500;
 
 export function WrapExperience({
   username,
@@ -19,6 +21,10 @@ export function WrapExperience({
   year: number;
 }) {
   const reduceMotion = useReducedMotion();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const mode = searchParams.get("mode") === "analytics" ? "analytics" : "story";
 
   const [data, setData] = useState<WrapData | null>(null);
   const [error, setError] = useState<WrapError | null>(null);
@@ -65,6 +71,17 @@ export function WrapExperience({
   const atFinale = current === "finale";
   const visual = data ? archetypeVisual(data.archetype.id) : null;
 
+  const setMode = useCallback(
+    (next: "story" | "analytics") => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "analytics") params.set("mode", "analytics");
+      else params.delete("mode");
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
   const go = useCallback(
     (next: number) => {
       if (!slides.length) return;
@@ -74,13 +91,14 @@ export function WrapExperience({
   );
 
   useEffect(() => {
-    if (!data || paused || atFinale || reduceMotion) return;
+    if (!data || paused || atFinale || reduceMotion || mode !== "story") return;
     const timer = window.setTimeout(() => go(index + 1), SLIDE_MS);
     return () => window.clearTimeout(timer);
-  }, [data, paused, atFinale, index, go, reduceMotion]);
+  }, [data, paused, atFinale, index, go, reduceMotion, mode]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (mode !== "story") return;
       if (event.key === "ArrowRight") go(index + 1);
       if (event.key === "ArrowLeft") go(index - 1);
       if (event.key === " ") {
@@ -90,22 +108,26 @@ export function WrapExperience({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, index]);
+  }, [go, index, mode]);
 
   const progress = useMemo(() => slides.map((_, i) => i), [slides]);
 
   if (loading) return <LoadingState username={username} year={year} />;
   if (error) return <ErrorState error={error} username={username} />;
-  if (!data || !current)
+  if (!data || !current) {
     return (
       <ErrorState error={{ code: "upstream", message: "No story data." }} username={username} />
     );
+  }
+
+  if (mode === "analytics") {
+    return <AnalyticsMode data={data} onBackToStory={() => setMode("story")} />;
+  }
 
   return (
-    <main className="story-shell relative flex min-h-dvh flex-col">
-      {/* Archetype motif wash — full bleed, never a phone card */}
+    <main className="story-shell relative flex min-h-dvh flex-col overflow-x-hidden">
       <div
-        className="pointer-events-none absolute inset-0 opacity-40"
+        className="pointer-events-none absolute inset-0 opacity-35"
         aria-hidden
         style={{
           background: `
@@ -116,7 +138,7 @@ export function WrapExperience({
       />
 
       <div
-        className={`relative flex min-h-dvh w-full flex-1 flex-col overflow-hidden ${slideTheme(current, data.archetype.id)}`}
+        className={`relative flex min-h-dvh w-full max-w-full flex-1 flex-col overflow-x-hidden ${slideTheme(current)}`}
         onTouchStart={(event) => {
           touchX.current = event.changedTouches[0]?.clientX ?? null;
         }}
@@ -130,7 +152,7 @@ export function WrapExperience({
           if (delta > 40) go(index - 1);
         }}
       >
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col overflow-x-hidden px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
           <div className="flex gap-1.5">
             {progress.map((item) => (
               <button
@@ -143,7 +165,7 @@ export function WrapExperience({
                 <span
                   className="block h-full bg-current transition-[width] duration-300"
                   style={{
-                    width: item < index ? "100%" : item === index ? "100%" : "0%",
+                    width: item <= index ? "100%" : "0%",
                     background: item <= index ? visual?.accent : undefined,
                   }}
                 />
@@ -151,35 +173,35 @@ export function WrapExperience({
             ))}
           </div>
 
-          <div className="flex items-center justify-between py-3 lg:py-4">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-2 py-3 lg:py-4">
+            <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/"
                 className="font-mono text-[11px] uppercase tracking-[0.2em] opacity-70 sm:text-xs"
               >
                 GitWrap
               </Link>
-              <span className="hidden font-mono text-[11px] uppercase tracking-[0.16em] opacity-40 sm:inline">
+              <span className="hidden truncate font-mono text-[11px] uppercase tracking-[0.16em] opacity-40 sm:inline">
                 / {data.year} / @{data.profile.login}
               </span>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
-              <button
-                type="button"
-                aria-label="Previous slide"
-                onClick={() => go(index - 1)}
-                className="hidden border border-current/25 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] opacity-80 hover:border-current sm:inline-flex"
-              >
-                Prev
-              </button>
-              <button
-                type="button"
-                aria-label="Next slide"
-                onClick={() => go(index + 1)}
-                className="hidden border border-current/25 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] opacity-80 hover:border-current sm:inline-flex"
-              >
-                Next
-              </button>
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <div className="flex overflow-hidden border border-current/25">
+                <button
+                  type="button"
+                  aria-pressed
+                  className="bg-current/15 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] sm:text-[11px]"
+                >
+                  Story
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("analytics")}
+                  className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] opacity-70 sm:text-[11px]"
+                >
+                  Analytics
+                </button>
+              </div>
               <button
                 type="button"
                 aria-pressed={paused}
@@ -192,25 +214,29 @@ export function WrapExperience({
               <button
                 type="button"
                 onClick={() => go(slides.length - 1)}
-                className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:text-xs"
+                className="hidden font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:inline sm:text-xs"
               >
-                Summary
+                Poster
               </button>
             </div>
           </div>
 
-          <div className="relative flex min-h-0 flex-1 flex-col pb-5 lg:pb-8">
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-x-hidden pb-5 lg:pb-8">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={current}
-                className="flex min-h-0 w-full flex-1 flex-col"
+                className="flex min-h-0 w-full max-w-full flex-1 flex-col overflow-x-hidden"
                 initial={reduceMotion ? false : { opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
                 transition={{ duration: 0.32 }}
               >
                 {current === "finale" ? (
-                  <Finale data={data} onReplay={() => go(0)} />
+                  <Finale
+                    data={data}
+                    onReplay={() => go(0)}
+                    onOpenAnalytics={() => setMode("analytics")}
+                  />
                 ) : (
                   <SlideView id={current} data={data} />
                 )}
@@ -222,13 +248,13 @@ export function WrapExperience({
                 <button
                   type="button"
                   aria-label="Previous slide"
-                  className="absolute inset-y-0 left-0 z-10 w-[18%] sm:w-[12%] lg:w-[8%]"
+                  className="absolute inset-y-0 left-0 z-10 w-[14%] sm:w-[10%] lg:w-[7%]"
                   onClick={() => go(index - 1)}
                 />
                 <button
                   type="button"
                   aria-label="Next slide"
-                  className="absolute inset-y-0 right-0 z-10 w-[55%] sm:w-[40%] lg:w-[18%]"
+                  className="absolute inset-y-0 right-0 z-10 w-[50%] sm:w-[36%] lg:w-[16%]"
                   onClick={() => go(index + 1)}
                 />
               </>
@@ -243,8 +269,8 @@ export function WrapExperience({
 function LoadingState({ username, year }: { username: string; year: number }) {
   const lines = [
     "Reading the contribution calendar",
-    "Counting streaks",
-    "Sorting languages",
+    "Tracing peak weeks",
+    "Mapping project universes",
     "Writing the year",
   ];
   const [line, setLine] = useState(0);
@@ -256,7 +282,7 @@ function LoadingState({ username, year }: { username: string; year: number }) {
   }, [lines.length]);
 
   return (
-    <main className="story-shell flex min-h-dvh flex-col justify-between px-6 py-8 lg:px-12">
+    <main className="story-shell flex min-h-dvh flex-col justify-between overflow-x-hidden px-6 py-8 lg:px-12">
       <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-acid">
         GitWrap / {year}
       </p>
@@ -276,7 +302,7 @@ function LoadingState({ username, year }: { username: string; year: number }) {
 
 function ErrorState({ error, username }: { error: WrapError; username: string }) {
   return (
-    <main className="story-shell flex min-h-dvh flex-col justify-center px-6 lg:px-12">
+    <main className="story-shell flex min-h-dvh flex-col justify-center overflow-x-hidden px-6 lg:px-12">
       <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-vermilion">
         {error.code.replace("_", " ")}
       </p>
