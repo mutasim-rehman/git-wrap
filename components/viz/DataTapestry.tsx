@@ -5,9 +5,8 @@ import { useReducedMotion } from "framer-motion";
 import type { ContributionDay } from "@/lib/types";
 
 /**
- * Full-bleed Canvas2D kinetic data tapestry — 365 days rendered as a
- * dense Feltron-style organic packed field. Typography cuts through via
- * CSS mix-blend / positioning in the parent slide.
+ * Full-bleed Canvas2D kinetic data tapestry — dense obsidian & deep-olive
+ * packed circles sized by daily count on Acid Lime opening slides.
  */
 export function DataTapestry({
   days,
@@ -52,7 +51,8 @@ export function DataTapestry({
     window.addEventListener("resize", onResize);
 
     const maxCount = Math.max(1, ...days.map((day) => day.count));
-    const cols = Math.ceil(Math.sqrt(days.length * 1.35));
+    // Tighter packing for denser first impression.
+    const cols = Math.ceil(Math.sqrt(days.length * 1.05));
     const rows = Math.ceil(days.length / cols);
 
     function draw(t: number) {
@@ -60,69 +60,76 @@ export function DataTapestry({
       const h = canvas!.clientHeight;
       ctx!.clearRect(0, 0, w, h);
 
-      // Warm paper grain base
-      ctx!.fillStyle = bone;
+      // Near-transparent wash — parent acid gradient still dominates.
+      ctx!.fillStyle = "rgba(12,11,9,0.04)";
       ctx!.fillRect(0, 0, w, h);
-      const cellW = w / (cols + 1);
-      const cellH = h / (rows + 1);
-      const pulse = reduceMotion ? 0 : Math.sin(t * 0.0012) * 0.5 + 0.5;
+
+      const cellW = w / (cols + 0.15);
+      const cellH = h / (rows + 0.15);
+      const pulse = reduceMotion ? 0 : Math.sin(t * 0.0011) * 0.5 + 0.5;
 
       days.forEach((day, index) => {
         const col = index % cols;
         const row = Math.floor(index / cols);
-        const nx = (col + 0.5) / cols;
-        const ny = (row + 0.5) / rows;
-        // Organic jitter — deterministic from date string
         const jx = Math.sin(index * 12.9898) * 43758.5453;
         const jy = Math.sin(index * 78.233) * 43758.5453;
-        const jitterX = (jx - Math.floor(jx) - 0.5) * cellW * 0.55;
-        const jitterY = (jy - Math.floor(jy) - 0.5) * cellH * 0.55;
-        const x = cellW + col * cellW + jitterX;
-        const y = cellH + row * cellH + jitterY;
+        const jitterX = (jx - Math.floor(jx) - 0.5) * cellW * 0.42;
+        const jitterY = (jy - Math.floor(jy) - 0.5) * cellH * 0.42;
+        const x = cellW * 0.55 + col * cellW + jitterX;
+        const y = cellH * 0.55 + row * cellH + jitterY;
         const intensity = day.count / maxCount;
-        const baseR = Math.max(1.2, Math.min(cellW, cellH) * (0.12 + intensity * 0.42));
-        const r = baseR * (1 + pulse * intensity * 0.08);
+        const baseR = Math.max(
+          1.8,
+          Math.min(cellW, cellH) * (0.22 + intensity * 0.62),
+        );
+        const r = baseR * (1 + pulse * intensity * 0.1);
 
         if (day.count === 0) {
           ctx!.beginPath();
-          ctx!.arc(x, y, Math.max(0.8, r * 0.35), 0, Math.PI * 2);
-          ctx!.fillStyle = `rgba(12,11,9,${0.08 + ny * 0.06})`;
+          ctx!.arc(x, y, Math.max(1.2, r * 0.4), 0, Math.PI * 2);
+          ctx!.fillStyle = "rgba(12,11,9,0.28)";
           ctx!.fill();
           return;
         }
 
-        // Soft glow for high-activity days
-        if (intensity > 0.55) {
-          const grd = ctx!.createRadialGradient(x, y, 0, x, y, r * 2.4);
-          grd.addColorStop(0, `rgba(214,255,63,${0.22 + intensity * 0.25})`);
-          grd.addColorStop(1, "rgba(214,255,63,0)");
+        // Deep olive → dense obsidian by intensity (high contrast on acid).
+        if (intensity > 0.45) {
+          const grd = ctx!.createRadialGradient(x, y, 0, x, y, r * 2.8);
+          grd.addColorStop(0, `rgba(12,11,9,${0.5 + intensity * 0.4})`);
+          grd.addColorStop(1, "rgba(12,11,9,0)");
           ctx!.fillStyle = grd;
           ctx!.beginPath();
-          ctx!.arc(x, y, r * 2.4, 0, Math.PI * 2);
+          ctx!.arc(x, y, r * 2.8, 0, Math.PI * 2);
           ctx!.fill();
         }
 
         ctx!.beginPath();
         ctx!.arc(x, y, r, 0, Math.PI * 2);
         if (intensity > 0.7) {
-          ctx!.fillStyle = accent;
+          ctx!.fillStyle = ink;
         } else if (intensity > 0.35) {
-          ctx!.fillStyle = `rgba(12,11,9,${0.45 + intensity * 0.4})`;
+          ctx!.fillStyle = `rgba(18,28,12,${0.82 + intensity * 0.18})`;
+        } else if (intensity > 0.12) {
+          ctx!.fillStyle = `rgba(14,24,10,${0.58 + intensity * 0.35})`;
         } else {
-          ctx!.fillStyle = `rgba(12,11,9,${0.22 + intensity * 0.35})`;
+          ctx!.fillStyle = `rgba(12,11,9,${0.4 + intensity * 0.35})`;
         }
         ctx!.fill();
 
-        // Micro highlight
-        if (intensity > 0.4) {
+        if (intensity > 0.65) {
           ctx!.beginPath();
-          ctx!.arc(x - r * 0.25, y - r * 0.25, r * 0.28, 0, Math.PI * 2);
-          ctx!.fillStyle = `rgba(243,238,228,${0.25 + intensity * 0.35})`;
+          ctx!.arc(x - r * 0.22, y - r * 0.22, r * 0.22, 0, Math.PI * 2);
+          ctx!.fillStyle = `rgba(214,255,63,${0.35 + intensity * 0.35})`;
+          ctx!.fill();
+        } else if (intensity > 0.3) {
+          ctx!.beginPath();
+          ctx!.arc(x - r * 0.2, y - r * 0.2, r * 0.2, 0, Math.PI * 2);
+          ctx!.fillStyle = `rgba(243,238,228,${0.2 + intensity * 0.25})`;
           ctx!.fill();
         }
 
-        void nx;
-        void ink;
+        void accent;
+        void bone;
       });
     }
 
@@ -147,10 +154,6 @@ export function DataTapestry({
   }, [days, ink, accent, bone, reduceMotion]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={`h-full w-full ${className}`}
-      aria-hidden
-    />
+    <canvas ref={canvasRef} className={`h-full w-full ${className}`} aria-hidden />
   );
 }

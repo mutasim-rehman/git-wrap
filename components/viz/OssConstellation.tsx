@@ -6,15 +6,36 @@ import type { OpenSourceStory } from "@/lib/narrative/types";
 import type { PullRequestStatusBreakdown } from "@/lib/types";
 import { formatNumber } from "@/lib/format";
 
-const STATUS_CHIP: { key: keyof Pick<PullRequestStatusBreakdown, "submitted" | "merged" | "open" | "closed">; label: string; color: string }[] = [
+const STATUS_CHIP: {
+  key: keyof Pick<PullRequestStatusBreakdown, "submitted" | "merged" | "open" | "closed">;
+  label: string;
+  color: string;
+}[] = [
   { key: "submitted", label: "Submitted", color: "#f3eee4" },
   { key: "merged", label: "Merged", color: "#d6ff3f" },
   { key: "open", label: "Open", color: "#2457ff" },
   { key: "closed", label: "Closed", color: "#ff4a2a" },
 ];
 
+type Hub = {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  repos: string[];
+};
+
+type Satellite = {
+  id: string;
+  label: string;
+  hubId: string;
+  x: number;
+  y: number;
+};
+
 /**
- * Bespoke radial ecosystem burst / editorial constellation.
+ * Two-tier radial ecosystem starburst:
+ * center → ecosystem hubs → outer recognizable project satellites.
  */
 export function OssConstellation({
   story,
@@ -26,25 +47,75 @@ export function OssConstellation({
   const reduceMotion = useReducedMotion();
   const [selected, setSelected] = useState<string | null>(null);
   const pr = story.pullRequestStatus;
-  const size = 420;
+  const size = 480;
   const cx = size / 2;
   const cy = size / 2;
 
-  const nodes = useMemo(() => {
-    const ecosystems = story.ecosystems.slice(0, 7);
-    return ecosystems.map((eco, index) => {
+  const { hubs, satellites } = useMemo(() => {
+    const ecosystems = story.ecosystems.slice(0, 6);
+    const hubR = 128;
+    const hubNodes: Hub[] = ecosystems.map((eco, index) => {
       const angle = -Math.PI / 2 + (index * Math.PI * 2) / Math.max(ecosystems.length, 1);
-      const r = 110 + (eco.repos.length % 3) * 18;
       return {
-        ...eco,
-        x: cx + Math.cos(angle) * r,
-        y: cy + Math.sin(angle) * r,
-        angle,
+        id: eco.id,
+        label: eco.label,
+        repos: eco.repos,
+        x: cx + Math.cos(angle) * hubR,
+        y: cy + Math.sin(angle) * hubR,
       };
     });
-  }, [story.ecosystems, cx, cy]);
 
-  const highlights = story.highlightNames.slice(0, 8);
+    const sats: Satellite[] = [];
+    const usedAngles = new Set<string>();
+    hubNodes.forEach((hub, hubIndex) => {
+      const shortNames = pickSatellites(hub.repos, story.highlightNames, 2);
+      shortNames.forEach((name, satIndex) => {
+        const base =
+          -Math.PI / 2 +
+          (hubIndex * Math.PI * 2) / Math.max(hubNodes.length, 1) +
+          (satIndex === 0 ? -0.28 : 0.28);
+        let angle = base;
+        let key = angle.toFixed(2);
+        let nudge = 0;
+        while (usedAngles.has(key) && nudge < 8) {
+          angle += 0.12 * (nudge % 2 === 0 ? 1 : -1);
+          key = angle.toFixed(2);
+          nudge += 1;
+        }
+        usedAngles.add(key);
+        const r = 188 + (satIndex % 2) * 18;
+        sats.push({
+          id: `${hub.id}-${name}`,
+          label: shortLabel(name),
+          hubId: hub.id,
+          x: cx + Math.cos(angle) * r,
+          y: cy + Math.sin(angle) * r,
+        });
+      });
+    });
+
+    // Fill remaining highlight satellites not already placed.
+    const placed = new Set(sats.map((s) => s.label.toLowerCase()));
+    story.highlightNames.slice(0, 8).forEach((name, index) => {
+      const short = shortLabel(name);
+      if (placed.has(short.toLowerCase())) return;
+      if (sats.length >= 10) return;
+      const angle = -Math.PI / 2 + ((index + 0.5) * Math.PI * 2) / 8;
+      const hub = hubNodes[index % Math.max(hubNodes.length, 1)];
+      sats.push({
+        id: `extra-${name}`,
+        label: short,
+        hubId: hub?.id ?? "other",
+        x: cx + Math.cos(angle) * 200,
+        y: cy + Math.sin(angle) * 200,
+      });
+      placed.add(short.toLowerCase());
+    });
+
+    return { hubs: hubNodes, satellites: sats };
+  }, [story, cx, cy]);
+
+  const activeHub = hubs.find((h) => h.id === selected) ?? null;
 
   return (
     <div className={`relative w-full max-w-full ${className}`}>
@@ -57,10 +128,7 @@ export function OssConstellation({
                 key={chip.key}
                 className="inline-flex items-center gap-2 border border-bone/25 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]"
               >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: chip.color }}
-                />
+                <span className="h-2 w-2 rounded-full" style={{ background: chip.color }} />
                 {chip.label}
                 <span className="font-display text-sm font-bold normal-case tracking-normal text-bone">
                   {value == null ? "—" : formatNumber(value)}
@@ -74,80 +142,129 @@ export function OssConstellation({
         </div>
       ) : null}
 
-      <div className="grid w-full max-w-4xl gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <div className="grid w-full max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <svg
           viewBox={`0 0 ${size} ${size}`}
-          className="mx-auto h-auto w-full max-w-md overflow-visible"
+          className="mx-auto h-auto w-full max-w-lg overflow-visible"
           role="img"
-          aria-label="Open-source ecosystem constellation"
+          aria-label="Open-source ecosystem starburst"
         >
-          <circle cx={cx} cy={cy} r={168} fill="none" stroke="rgba(214,255,63,0.2)" strokeWidth="1" />
-          <circle cx={cx} cy={cy} r={120} fill="none" stroke="rgba(243,238,228,0.12)" strokeWidth="1" strokeDasharray="4 6" />
-          {nodes.map((node) => (
-            <g key={node.id}>
-              <motion.line
-                x1={cx}
-                y1={cy}
-                x2={node.x}
-                y2={node.y}
-                stroke="rgba(214,255,63,0.35)"
-                strokeWidth="1.2"
-                initial={reduceMotion ? false : { pathLength: 0 }}
-                animate={{ pathLength: 1 }}
+          <circle
+            cx={cx}
+            cy={cy}
+            r={210}
+            fill="none"
+            stroke="rgba(214,255,63,0.15)"
+            strokeWidth="1"
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={150}
+            fill="none"
+            stroke="rgba(243,238,228,0.1)"
+            strokeWidth="1"
+            strokeDasharray="4 7"
+          />
+
+          {hubs.map((hub) => (
+            <line
+              key={`spoke-${hub.id}`}
+              x1={cx}
+              y1={cy}
+              x2={hub.x}
+              y2={hub.y}
+              stroke="rgba(214,255,63,0.28)"
+              strokeWidth="1.2"
+            />
+          ))}
+          {satellites.map((sat) => {
+            const hub = hubs.find((h) => h.id === sat.hubId);
+            if (!hub) return null;
+            return (
+              <line
+                key={`link-${sat.id}`}
+                x1={hub.x}
+                y1={hub.y}
+                x2={sat.x}
+                y2={sat.y}
+                stroke="rgba(243,238,228,0.18)"
+                strokeWidth="1"
               />
-              <motion.circle
-                cx={node.x}
-                cy={node.y}
-                r={18 + Math.min(14, node.repos.length * 2)}
-                fill={selected === node.id ? "#d6ff3f" : "#171511"}
-                stroke="#d6ff3f"
-                strokeWidth="1.5"
-                style={{ cursor: "pointer" }}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setSelected(selected === node.id ? null : node.id);
-                }}
-                initial={reduceMotion ? false : { scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-              />
+            );
+          })}
+
+          {hubs.map((hub) => {
+            const lit = selected === hub.id;
+            return (
+              <g key={hub.id}>
+                <motion.circle
+                  cx={hub.x}
+                  cy={hub.y}
+                  r={26}
+                  fill={lit ? "#d6ff3f" : "#171511"}
+                  stroke="#d6ff3f"
+                  strokeWidth="1.6"
+                  style={{ cursor: "pointer" }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelected(lit ? null : hub.id);
+                  }}
+                  initial={reduceMotion ? false : { scale: 0.5, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                />
+                <text
+                  x={hub.x}
+                  y={hub.y - 34}
+                  textAnchor="middle"
+                  fill="#f3eee4"
+                  fontSize="9"
+                  fontFamily="ui-monospace, monospace"
+                  className="pointer-events-none"
+                >
+                  {shortHubLabel(hub.label)}
+                </text>
+              </g>
+            );
+          })}
+
+          {satellites.map((sat) => (
+            <g key={sat.id}>
+              <circle cx={sat.x} cy={sat.y} r={7} fill="#2457ff" stroke="#f3eee4" strokeWidth="1" />
               <text
-                x={node.x}
-                y={node.y + 4}
+                x={sat.x}
+                y={sat.y + 16}
                 textAnchor="middle"
-                fill={selected === node.id ? "#0c0b09" : "#f3eee4"}
+                fill="#f3eee4"
                 fontSize="8"
-                fontFamily="ui-monospace, monospace"
-                className="pointer-events-none"
+                fontFamily="var(--font-syne), sans-serif"
+                fontWeight={600}
               >
-                {node.label.split(" ")[0]}
+                {sat.label}
               </text>
             </g>
           ))}
-          <circle cx={cx} cy={cy} r={28} fill="#d6ff3f" />
+
+          <circle cx={cx} cy={cy} r={32} fill="#d6ff3f" />
           <text
             x={cx}
             y={cy + 4}
             textAnchor="middle"
             fill="#0c0b09"
-            fontSize="11"
+            fontSize="12"
             fontWeight={700}
             fontFamily="var(--font-syne), sans-serif"
           >
-            OSS
+            YOU
           </text>
         </svg>
 
         <div className="min-w-0 space-y-3">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">
-            {selected
-              ? nodes.find((n) => n.id === selected)?.label
-              : "Recognizable projects"}
+            {activeHub ? activeHub.label : "Recognizable projects"}
           </p>
           <ul className="space-y-2">
-            {(selected
-              ? nodes.find((n) => n.id === selected)?.repos
-              : highlights
-            )
+            {(activeHub ? activeHub.repos : story.highlightNames)
               ?.slice(0, 8)
               .map((repo) => (
                 <li
@@ -177,4 +294,32 @@ export function OssConstellation({
       </div>
     </div>
   );
+}
+
+function shortLabel(full: string): string {
+  const name = full.includes("/") ? full.split("/").pop()! : full;
+  return name.length > 14 ? `${name.slice(0, 13)}…` : name;
+}
+
+function shortHubLabel(label: string): string {
+  const first = label.split(/[/\s]/)[0] ?? label;
+  return first.length > 10 ? `${first.slice(0, 9)}…` : first;
+}
+
+function pickSatellites(
+  repos: string[],
+  highlights: string[],
+  limit: number,
+): string[] {
+  const preferred = [
+    ...highlights.filter((h) => repos.some((r) => r.includes(h) || h.includes(r.split("/").pop()!))),
+    ...repos,
+  ];
+  const out: string[] = [];
+  for (const item of preferred) {
+    if (out.length >= limit) break;
+    const short = shortLabel(item);
+    if (!out.includes(short)) out.push(short);
+  }
+  return out;
 }

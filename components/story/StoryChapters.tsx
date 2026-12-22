@@ -105,7 +105,7 @@ function OpeningChapter({ data }: { data: WrapData }) {
       bleed={
         <div className="pointer-events-none absolute inset-0 opacity-90" aria-hidden>
           <DataTapestry days={data.contributions.days} />
-          <div className="absolute inset-0 bg-gradient-to-r from-acid/92 via-acid/78 to-acid/35" />
+          <div className="absolute inset-0 bg-gradient-to-r from-acid/75 via-acid/45 to-acid/15" />
         </div>
       }
     >
@@ -308,33 +308,33 @@ function IdentityChapter({ data }: { data: WrapData }) {
 
   return (
     <Shell>
-      <div className="grid w-full max-w-full items-center gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-10">
+      <div className="grid w-full max-w-full items-start gap-3 sm:gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center lg:gap-10">
         <motion.div
-          className="mx-auto w-full max-w-[300px] sm:max-w-[340px]"
+          className="mx-auto w-full max-w-[220px] sm:max-w-[300px] lg:max-w-[340px]"
           initial={reduceMotion ? false : { scale: 0.9, opacity: 0.65, rotate: -4 }}
           animate={{ scale: 1, opacity: 1, rotate: 0 }}
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
         >
-          <DeveloperEmblem data={data} size={320} className="h-auto w-full" />
-          <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-[0.18em] text-ink/50">
+          <DeveloperEmblem data={data} size={300} className="h-auto w-full" />
+          <p className="mt-1.5 text-center font-mono text-[9px] uppercase tracking-[0.16em] text-ink/50 sm:mt-3 sm:text-[10px]">
             Collectible crest · GitWrap 2026
           </p>
         </motion.div>
-        <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.28em] opacity-70">
+        <div className="min-w-0 pb-2">
+          <p className="font-mono text-[10px] uppercase tracking-[0.28em] opacity-70 sm:text-[11px]">
             Developer identity
           </p>
-          <h1 className="mt-2 font-display text-[clamp(2.2rem,6vw,4.5rem)] font-extrabold leading-[0.94] tracking-[-0.05em]">
+          <h1 className="mt-1 font-display text-[clamp(1.85rem,5.5vw,4.5rem)] font-extrabold leading-[0.94] tracking-[-0.05em] sm:mt-2">
             {meta?.headline ?? data.archetype.title}
           </h1>
-          <p className="mt-4 max-w-xl font-serif text-xl italic leading-8">
+          <p className="mt-2 max-w-xl font-serif text-base italic leading-6 sm:mt-4 sm:text-xl sm:leading-8">
             {data.narrative.identityNarrative}
           </p>
-          <ul className="mt-5 flex flex-wrap gap-2">
+          <ul className="mt-3 flex flex-wrap gap-1.5 sm:mt-5 sm:gap-2">
             {(meta?.beats ?? []).slice(0, 4).map((beat) => (
               <li
                 key={beat}
-                className="border border-ink/30 bg-bone/40 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em]"
+                className="border border-ink/30 bg-bone/40 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em] sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.12em]"
               >
                 {beat}
               </li>

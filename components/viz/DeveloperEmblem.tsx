@@ -67,8 +67,18 @@ export function DeveloperEmblem({
 }
 
 export function EmblemLayers({ layers }: { layers: EmblemLayer[] }) {
+  const textPaths = layers.filter((layer) => layer.kind === "textPath");
   return (
     <>
+      {textPaths.length > 0 ? (
+        <defs>
+          {textPaths.map((layer) =>
+            layer.kind === "textPath" ? (
+              <path key={`def-${layer.id}`} id={layer.id} d={layer.d} fill="none" />
+            ) : null,
+          )}
+        </defs>
+      ) : null}
       {layers.map((layer, index) => {
         if (layer.kind === "circle") {
           return (
@@ -109,6 +119,23 @@ export function EmblemLayers({ layers }: { layers: EmblemLayer[] }) {
               strokeWidth={layer.strokeWidth}
               opacity={layer.opacity ?? 1}
             />
+          );
+        }
+        if (layer.kind === "textPath") {
+          return (
+            <text
+              key={index}
+              fill={layer.fill}
+              fontSize={layer.fontSize}
+              fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
+              opacity={layer.opacity ?? 1}
+              letterSpacing={layer.letterSpacing}
+              style={{ fontWeight: 600 }}
+            >
+              <textPath href={`#${layer.id}`} startOffset={layer.startOffset ?? "50%"}>
+                {layer.text}
+              </textPath>
+            </text>
           );
         }
         if (layer.kind === "text") {

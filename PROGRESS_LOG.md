@@ -4,6 +4,67 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Phase 2 — Visual flaw fixes, Multi-Artifact Share Studio, Analytics dashboard (2026-12-22)
+
+### Why
+
+Phase 1 screenshots exposed four concrete visual flaws (overlapping universe bubbles, horizontal crest rim text, sparse OSS cross, soft opening tapestry). Share Studio still read as a single poster dump, and Analytics needed provenance + repo exploration to become a true developer-intelligence surface.
+
+### Part A — Exact visual fixes
+
+1. **Universe circle pack** (`lib/visual/circlePack.ts` + `UniverseField`) — largest-first placement, ring candidates, shrink-to-fit, iterative relaxation; `circlesOverlap` asserts ≥6px gap. Lifecycle fills: Launched `#FF4D2A`, Maintained `#2563EB`, Revived `#C8F500`, Quiet `#262626`. Labels only when `r ≥ 28`; tap spotlight for any bubble. Live measure on @mutasim-rehman: **0 overlaps** (all launched → vermilion field is correct data coloring).
+2. **Crest rim engraving** (`developerEmblem` textPath) — `GITWRAP · {ARCHETYPE}` curves along the dark inner track between stitch border and artwork (bottom arc, upright). Identity mobile spacing tightened so 4 habit tags clear `390×844`.
+3. **OSS two-tier starburst** (`OssConstellation`) — center developer → ecosystem hubs with padding → outer satellites (PyTorch, pandas, SciPy, DuckDB, Apache arrow, NVIDIA physicsnemo, Polars, xla, …) with non-overlapping labels.
+4. **Opening tapestry** (`DataTapestry`) — denser packed circles, obsidian/deep-olive intensity ramp on Acid Lime so the 365-day field reads as data artwork behind the extruded headline.
+
+### Part B — Multi-Artifact Share Studio
+
+Finale is a Share Studio reading `WrapReportSnapshot` only:
+- Artwork: Year in Review / Identity Crest / Peak Discovery / Achievement Patch
+- Formats with **independent layouts** (not stretched): Square `1080²`, Story `1080×1920`, Landscape `1200×630`
+- Discovery landscape uses a vivid split color-block (vermilion or acid hero panel + ink detail panel)
+- `lib/share/shareParity.test.ts` locks snapshot totals into share exports
+
+### Part C — Analytics dashboard
+
+`?mode=analytics` / Analytics tab:
+- Provenance badges: **OBSERVED** / **DERIVED** / **INTERPRETATION**
+- Interactive Repository Explorer — lifecycle pills + Recent/Stars/Age sort, descriptions, languages, dates
+- Weekly Landscape inspector, PR status breakdown, language bytes, methodology & fingerprint definitions retained
+
+### Checks
+
+- `npx eslint app components lib --max-warnings=0`
+- `npx tsc --noEmit`
+- `npm test` — **67** tests (incl. `circlePack.test.ts`, `shareParity.test.ts`)
+- `npm run build` + `npm run start`
+- Playwright: 0 console errors, 0 mobile horizontal overflow
+
+### Artifacts (12)
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/p2-01-desktop-opening-bold.png` |
+| `/opt/cursor/artifacts/p2-02-desktop-universe-packed.png` |
+| `/opt/cursor/artifacts/p2-03-desktop-oss-starburst.png` |
+| `/opt/cursor/artifacts/p2-04-desktop-identity-curved-patch.png` |
+| `/opt/cursor/artifacts/p2-05-desktop-share-studio.png` |
+| `/opt/cursor/artifacts/p2-06-desktop-analytics-dashboard.png` |
+| `/opt/cursor/artifacts/p2-07-mobile-universe-packed.png` |
+| `/opt/cursor/artifacts/p2-08-mobile-identity-curved-patch.png` |
+| `/opt/cursor/artifacts/p2-09-mobile-share-studio.png` |
+| `/opt/cursor/artifacts/p2-10-export-year-square.png` |
+| `/opt/cursor/artifacts/p2-11-export-identity-story.png` |
+| `/opt/cursor/artifacts/p2-12-export-discovery-landscape.png` |
+
+### Known limitations
+
+- Serial Launcher profiles with many 2026 launches can still look mono-vermilion — lifecycle colors appear when Maintained/Revived/Quiet repos are in the pack
+- Public-mode PR status sampling remains incomplete (documented on OSS slide)
+- PR #1 left open / unmerged per request
+
+---
+
 ## Phase 1 — Visual craftsmanship, data-as-artwork, heraldic identities (2026-12-22)
 
 ### Why

@@ -68,6 +68,19 @@ export type EmblemLayer =
       letterSpacing?: number;
     }
   | {
+      /** Curved rim engraving along a circular SVG path. */
+      kind: "textPath";
+      id: string;
+      d: string;
+      text: string;
+      fill: string;
+      fontSize: number;
+      fontFamily?: string;
+      opacity?: number;
+      letterSpacing?: number;
+      startOffset?: string;
+    }
+  | {
       kind: "poly";
       points: string;
       fill?: string;
@@ -153,19 +166,23 @@ function sealChrome(
     },
   ];
 
-  // Engraved micro-typography along the rim (flat chord labels)
+  // Curved rim engraving: bottom arc left→right so lettering reads upright.
+  const rimR = outer - size * 0.072;
   const micro = `GITWRAP · ${title}`.toUpperCase();
+  // sweep-flag 0 = counterclockwise from left point → travels along the bottom.
+  const rimPath = `M ${cx - rimR} ${cy} A ${rimR} ${rimR} 0 0 0 ${cx + rimR} ${cy}`;
+  const pathId = `rim-${spec.seed.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${title.replace(/\s+/g, "-").toLowerCase()}`;
   layers.push({
-    kind: "text",
-    x: cx,
-    y: cy + outer - size * 0.085,
-    text: micro.slice(0, 28),
+    kind: "textPath",
+    id: pathId,
+    d: rimPath,
+    text: micro,
     fill: bone,
-    fontSize: Math.max(7, size * 0.032),
+    fontSize: Math.max(6.5, size * 0.028),
     fontFamily: "ui-monospace, monospace",
-    anchor: "middle",
-    opacity: 0.7,
-    letterSpacing: 1.4,
+    opacity: 0.82,
+    letterSpacing: 1.8,
+    startOffset: "8%",
   });
 
   return layers;

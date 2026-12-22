@@ -54,7 +54,7 @@ describe("heraldic crest systems", () => {
       const layers = layersFor(id);
       expect(layers.length).toBeGreaterThan(5);
       expect(layers.some((layer) => layer.kind === "circle")).toBe(true);
-      expect(layers.some((layer) => layer.kind === "text")).toBe(true);
+      expect(layers.some((layer) => layer.kind === "textPath")).toBe(true);
     }
   });
 

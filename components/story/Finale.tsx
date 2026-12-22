@@ -6,17 +6,22 @@ import type { WrapData } from "@/lib/types";
 import {
   SHARE_SIZES,
   ShareCard,
+  shareVerifiedTotal,
+  type ShareArtifact,
   type ShareFormat,
 } from "@/components/share/ShareCards";
-import { wrapContributionTotal } from "@/lib/wrap/totals";
+import { SHARE_ARTIFACT_LABELS } from "@/lib/share/types";
 import { formatNumber } from "@/lib/format";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
+import { buildWrapReportSnapshot } from "@/lib/wrap/snapshot";
 
-const DOWNLOADS: { format: ShareFormat; label: string; ratio: string }[] = [
+const FORMATS: { format: ShareFormat; label: string; ratio: string }[] = [
   { format: "square", label: "Square", ratio: "1:1" },
   { format: "story", label: "Story", ratio: "9:16" },
   { format: "landscape", label: "Landscape", ratio: "1.91:1" },
 ];
+
+const ARTIFACTS: ShareArtifact[] = ["year", "identity", "discovery", "achievement"];
 
 export function Finale({
   data,
@@ -27,33 +32,22 @@ export function Finale({
   onReplay: () => void;
   onOpenAnalytics: () => void;
 }) {
-  const [busy, setBusy] = useState<ShareFormat | null>(null);
+  const [artifact, setArtifact] = useState<ShareArtifact>("year");
+  const [format, setFormat] = useState<ShareFormat>("square");
+  const [achievementId, setAchievementId] = useState(data.achievements[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const squareRef = useRef<HTMLDivElement>(null);
-  const storyRef = useRef<HTMLDivElement>(null);
-  const landscapeRef = useRef<HTMLDivElement>(null);
-  const refs = {
-    square: squareRef,
-    story: storyRef,
-    landscape: landscapeRef,
-  };
+  const exportRef = useRef<HTMLDivElement>(null);
   const visual = archetypeVisual(data.archetype.id);
-  const highlights = data.narrative.posterHighlights;
-  const total = wrapContributionTotal(data);
+  const snapshot = buildWrapReportSnapshot(data);
+  const total = shareVerifiedTotal(data);
 
-  async function download(format: ShareFormat) {
-    const node = refs[format].current;
+  async function download() {
+    const node = exportRef.current;
     if (!node) return;
-    setBusy(format);
+    setBusy(true);
     try {
       await document.fonts.ready;
-      const img = node.querySelector("img");
-      if (img && !img.complete) {
-        await new Promise<void>((resolve) => {
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-        });
-      }
       const dataUrl = await toPng(node, {
         cacheBust: true,
         pixelRatio: 1,
@@ -62,11 +56,11 @@ export function Finale({
         skipFonts: false,
       });
       const link = document.createElement("a");
-      link.download = `gitwrap-${data.profile.login}-${data.year}-${format}.png`;
+      link.download = `gitwrap-${data.profile.login}-${data.year}-${artifact}-${format}.png`;
       link.href = dataUrl;
       link.click();
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
@@ -80,9 +74,7 @@ export function Finale({
     if (navigator.share) {
       await navigator.share({
         title: `${data.profile.login}'s ${data.year} GitWrap`,
-        text: highlights[0]
-          ? `${highlights[0].value} — ${highlights[0].label}`
-          : `My ${data.year} on GitHub, wrapped.`,
+        text: `${data.archetype.title} · ${total != null ? formatNumber(total) : ""} verified contributions`,
         url: window.location.href,
       });
       return;
@@ -91,87 +83,117 @@ export function Finale({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto no-scrollbar lg:overflow-hidden">
-      <p
-        className="shrink-0 font-mono text-[11px] uppercase tracking-[0.28em] lg:hidden"
-        style={{ color: visual.accent }}
-      >
-        Your {data.year} poster
-      </p>
+    <div className="flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto no-scrollbar">
+      <div className="shrink-0">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em]" style={{ color: visual.accent }}>
+          Share studio
+        </p>
+        <h2 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
+          Collectible artwork
+        </h2>
+        <p className="mt-1 font-serif text-base italic text-bone/75 sm:text-lg">
+          Four shareable artifacts · three aspect ratios · one snapshot total
+          {total != null ? ` (${formatNumber(total)})` : ""}
+        </p>
+      </div>
 
-      <div className="grid min-h-0 w-full max-w-full flex-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)] lg:items-center lg:gap-10">
-        <div className="order-2 flex h-full min-h-0 w-full max-w-full flex-col justify-center overflow-x-hidden lg:order-1">
-          <PosterPreview data={data} />
+      <div className="grid min-h-0 w-full max-w-full flex-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,0.85fr)] lg:items-start">
+        <div className="order-2 flex min-h-0 w-full flex-col lg:order-1">
+          <StudioPreview
+            data={data}
+            artifact={artifact}
+            format={format}
+            achievementId={achievementId}
+          />
         </div>
 
-        <div className="order-1 flex w-full max-w-full shrink-0 flex-col justify-center gap-4 overflow-x-hidden lg:order-2">
-          <p
-            className="hidden font-mono text-[11px] uppercase tracking-[0.28em] lg:block"
-            style={{ color: visual.accent }}
-          >
-            Shareable discovery
-          </p>
-
-          <div className="border-l-2 pl-4" style={{ borderColor: visual.accent }}>
-            <p className="font-display text-3xl font-extrabold leading-none tracking-[-0.04em] sm:text-4xl">
-              @{data.profile.login}
-            </p>
-            <p className="mt-2 font-serif text-lg italic text-paper sm:text-xl">
-              {data.archetype.title} · {data.year}
-            </p>
-            {total != null ? (
-              <p className="mt-2 font-mono text-sm text-bone/70">
-                {formatNumber(total)} verified contributions
-              </p>
-            ) : null}
-          </div>
-
-          {highlights.length > 0 ? (
-            <ul className="space-y-3">
-              {highlights.map((item) => (
-                <li key={item.label} className="border-t border-bone/15 pt-3">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] opacity-60">
-                    {item.label}
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                    {item.value}
-                  </p>
-                  <p className="font-serif text-sm italic text-bone/75">{item.detail}</p>
-                </li>
+        <div className="order-1 flex w-full max-w-full flex-col gap-4 overflow-x-hidden lg:order-2">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Artwork</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {ARTIFACTS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setArtifact(id)}
+                  className={`border px-2 py-2.5 text-left font-mono text-[10px] uppercase tracking-[0.1em] sm:text-[11px] ${
+                    artifact === id
+                      ? "border-acid bg-acid/15 text-acid"
+                      : "border-bone/25 text-bone/80"
+                  }`}
+                >
+                  {SHARE_ARTIFACT_LABELS[id]}
+                </button>
               ))}
-            </ul>
-          ) : (
-            <p className="font-serif text-lg italic text-paper">{data.narrative.identityNarrative}</p>
-          )}
-
-          <div className="grid w-full max-w-full grid-cols-3 gap-2">
-            {DOWNLOADS.map(({ format, label, ratio }) => (
-              <button
-                key={format}
-                type="button"
-                onClick={() => download(format)}
-                disabled={busy !== null}
-                aria-label={`Download ${label} ${ratio} PNG`}
-                className="border border-bone/25 px-1 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-bone hover:border-acid sm:text-[11px]"
-              >
-                <span className="block">{busy === format ? "Rendering…" : `↓ ${label}`}</span>
-                <span className="block text-bone/55">{ratio}</span>
-              </button>
-            ))}
+            </div>
           </div>
 
-          <div className="grid w-full max-w-full grid-cols-2 gap-2">
+          {artifact === "achievement" && data.achievements.length > 0 ? (
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">
+                Patch
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {data.achievements.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setAchievementId(item.id)}
+                    className={`border px-2 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                      achievementId === item.id
+                        ? "border-acid bg-acid/15 text-acid"
+                        : "border-bone/25"
+                    }`}
+                  >
+                    {item.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-bone/55">Format</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {FORMATS.map((item) => (
+                <button
+                  key={item.format}
+                  type="button"
+                  onClick={() => setFormat(item.format)}
+                  className={`border px-1 py-2 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                    format === item.format
+                      ? "border-acid bg-acid/15 text-acid"
+                      : "border-bone/25"
+                  }`}
+                >
+                  <span className="block">{item.label}</span>
+                  <span className="block opacity-60">{item.ratio}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={download}
+            disabled={busy}
+            className="bg-acid px-4 py-3 font-display text-base font-bold text-ink"
+          >
+            {busy ? "Rendering…" : `↓ Download ${SHARE_ARTIFACT_LABELS[artifact]} PNG`}
+          </button>
+
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={copyLink}
-              className="bg-acid px-3 py-3 font-display text-sm font-bold text-ink sm:text-base"
+              className="border border-bone/25 px-3 py-3 font-display text-sm font-bold"
             >
               {copied ? "Copied" : "Copy link"}
             </button>
             <button
               type="button"
               onClick={nativeShare}
-              className="border border-bone/25 px-3 py-3 font-display text-sm font-bold sm:text-base"
+              className="border border-bone/25 px-3 py-3 font-display text-sm font-bold"
             >
               Share
             </button>
@@ -184,7 +206,6 @@ export function Finale({
           >
             Open detailed analytics
           </button>
-
           <button
             type="button"
             onClick={onReplay}
@@ -193,32 +214,41 @@ export function Finale({
             Replay story
           </button>
 
-          <p className="font-mono text-[10px] leading-4 text-bone/50 sm:text-[11px]">
-            {data.dataMode === "public"
-              ? "Public GitHub data only."
-              : data.includesPrivate
-                ? "Includes private contribution counts from your signed-in account."
-                : "Authenticated GitHub API."}
+          <p className="font-mono text-[10px] leading-4 text-bone/50">
+            Snapshot {snapshot.window.fromDate} → {snapshot.window.toDate}
+            {snapshot.provenance.includesPrivateContributions
+              ? " · includes private contribution counts"
+              : " · public-safe share"}
+            {total != null ? ` · ${formatNumber(total)} verified` : ""}
           </p>
         </div>
       </div>
 
       <div className="pointer-events-none fixed left-[-10000px] top-0" aria-hidden>
-        <div ref={squareRef}>
-          <ShareCard data={data} format="square" />
-        </div>
-        <div ref={storyRef}>
-          <ShareCard data={data} format="story" />
-        </div>
-        <div ref={landscapeRef}>
-          <ShareCard data={data} format="landscape" />
+        <div ref={exportRef}>
+          <ShareCard
+            data={data}
+            format={format}
+            artifact={artifact}
+            achievementId={achievementId}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function PosterPreview({ data }: { data: WrapData }) {
+function StudioPreview({
+  data,
+  artifact,
+  format,
+  achievementId,
+}: {
+  data: WrapData;
+  artifact: ShareArtifact;
+  format: ShareFormat;
+  achievementId: string;
+}) {
   const areaRef = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState({ width: 320, height: 320 });
 
@@ -235,17 +265,19 @@ function PosterPreview({ data }: { data: WrapData }) {
     return () => observer.disconnect();
   }, []);
 
-  const format: ShareFormat = "square";
   const size = SHARE_SIZES[format];
-  const scale = Math.max(0.1, Math.min(area.width / size.width, area.height / size.height, 1));
+  const scale = Math.max(
+    0.08,
+    Math.min(area.width / size.width, area.height / size.height, 1),
+  );
 
   return (
     <div
       ref={areaRef}
-      className="flex min-h-[260px] w-full max-w-full flex-1 items-center justify-center overflow-x-hidden sm:min-h-[320px] lg:min-h-[480px]"
+      className="flex min-h-[280px] w-full max-w-full flex-1 items-center justify-center overflow-x-hidden sm:min-h-[340px] lg:min-h-[520px]"
     >
       <div
-        data-testid="poster-preview"
+        data-testid="share-studio-preview"
         className="max-w-full overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.65)]"
         style={{ width: size.width * scale, height: size.height * scale }}
       >
@@ -256,7 +288,12 @@ function PosterPreview({ data }: { data: WrapData }) {
             transformOrigin: "top left",
           }}
         >
-          <ShareCard data={data} format={format} />
+          <ShareCard
+            data={data}
+            format={format}
+            artifact={artifact}
+            achievementId={achievementId}
+          />
         </div>
       </div>
     </div>

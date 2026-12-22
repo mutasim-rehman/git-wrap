@@ -4,14 +4,16 @@ import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ProjectUniverseItem } from "@/lib/narrative/types";
 import {
+  circlesOverlap,
   packCircles,
+  universeLabelFill,
   universeStatusColor,
   universeStatusLabel,
 } from "@/lib/visual/circlePack";
 
 /**
- * Feltron-style deterministic packed-circle / organic bubble-field.
- * Tap any bubble for a spotlight drawer — no rectangular repo grid.
+ * Feltron-style collision-free packed-circle field on Warm Bone paper.
+ * Lifecycle colors: Launched vermilion, Maintained cobalt, Revived acid, Quiet ink.
  */
 export function UniverseField({
   items,
@@ -25,23 +27,19 @@ export function UniverseField({
   const reduceMotion = useReducedMotion();
   const [selected, setSelected] = useState<string | null>(null);
   const width = 640;
-  const height = 420;
+  const height = 400;
 
   const packed = useMemo(() => {
-    // Anchor age against a fixed epoch so packing stays deterministic across renders.
     const anchor = Date.parse("2026-12-22T00:00:00Z");
-    return packCircles({
-      items: items.slice(0, 22).map((item) => {
-        const ageDays = Math.max(
-          1,
-          (anchor - Date.parse(item.createdAt)) / 86_400_000,
-        );
+    const circles = packCircles({
+      items: items.slice(0, 20).map((item) => {
+        const ageDays = Math.max(1, (anchor - Date.parse(item.createdAt)) / 86_400_000);
         const activity =
           item.stars * 3 +
           (item.status === "started" ? 55 : 0) +
           (item.status === "maintained" ? 40 : 0) +
           (item.status === "revisited" ? 48 : 0) +
-          (item.status === "explored" ? 12 : 0) +
+          (item.status === "explored" ? 14 : 0) +
           Math.max(0, 90 - ageDays / 8);
         return {
           id: item.fullName,
@@ -59,19 +57,36 @@ export function UniverseField({
       height,
       seed,
       minR: 16,
-      maxR: 86,
-      padding: 8,
+      maxR: 58,
+      padding: 14,
+      gap: 6,
     });
+    if (circlesOverlap(circles, 6)) {
+      return packCircles({
+        items: items.slice(0, 14).map((item) => ({
+          id: item.fullName,
+          weight: 16 + item.stars,
+          meta: {
+            name: item.name,
+            status: item.status,
+            language: item.language,
+            stars: item.stars,
+            description: item.description,
+          },
+        })),
+        width,
+        height,
+        seed: `${seed}|retry`,
+        minR: 14,
+        maxR: 48,
+        padding: 16,
+        gap: 7,
+      });
+    }
+    return circles;
   }, [items, seed]);
 
   const active = items.find((item) => item.fullName === selected) ?? null;
-  const labeled = new Set(
-    packed
-      .slice()
-      .sort((a, b) => b.r - a.r)
-      .slice(0, 5)
-      .map((c) => c.id),
-  );
 
   return (
     <div className={`relative w-full max-w-full ${className}`}>
@@ -81,22 +96,25 @@ export function UniverseField({
         role="img"
         aria-label="Project universe bubble field"
       >
-        <rect width={width} height={height} fill="#f3eee4" rx="0" />
-        {/* Paper tooth */}
-        {Array.from({ length: 40 }).map((_, i) => (
+        <rect width={width} height={height} fill="#f3eee4" />
+        {Array.from({ length: 36 }).map((_, i) => (
           <circle
             key={i}
             cx={(i * 97) % width}
             cy={(i * 53) % height}
-            r={1.2}
-            fill="rgba(12,11,9,0.06)"
+            r={1.1}
+            fill="rgba(12,11,9,0.05)"
           />
         ))}
         {packed.map((circle, index) => {
-          const status = String(circle.meta?.status ?? "explored") as ProjectUniverseItem["status"];
+          const status = String(
+            circle.meta?.status ?? "explored",
+          ) as ProjectUniverseItem["status"];
           const color = universeStatusColor(status);
           const lit = selected === circle.id;
           const name = String(circle.meta?.name ?? "");
+          const canLabel = circle.r >= 28;
+          const label = canLabel ? truncateLabel(name, circle.r) : "";
           return (
             <g key={circle.id}>
               <motion.circle
@@ -104,30 +122,29 @@ export function UniverseField({
                 cy={circle.y}
                 r={circle.r}
                 fill={lit ? "#0c0b09" : color}
-                fillOpacity={lit ? 1 : status === "explored" ? 0.35 : 0.82}
-                stroke="#0c0b09"
+                stroke={lit ? "#C8F500" : "rgba(12,11,9,0.35)"}
                 strokeWidth={lit ? 2.5 : 1}
                 style={{ cursor: "pointer" }}
                 initial={reduceMotion ? false : { scale: 0.2, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: index * 0.03, duration: 0.45 }}
+                transition={{ delay: index * 0.025, duration: 0.4 }}
                 onClick={(event) => {
                   event.stopPropagation();
                   setSelected(lit ? null : circle.id);
                 }}
               />
-              {labeled.has(circle.id) || lit ? (
+              {label ? (
                 <text
                   x={circle.x}
                   y={circle.y + 4}
                   textAnchor="middle"
-                  fill={lit ? "#f3eee4" : "#0c0b09"}
-                  fontSize={Math.min(13, Math.max(8, circle.r * 0.26))}
+                  fill={lit ? "#f3eee4" : universeLabelFill(status)}
+                  fontSize={Math.min(12, Math.max(8, circle.r * 0.24))}
                   fontFamily="var(--font-syne), sans-serif"
                   fontWeight={700}
                   className="pointer-events-none"
                 >
-                  {truncateLabel(name, circle.r)}
+                  {label}
                 </text>
               ) : null}
             </g>
@@ -173,7 +190,7 @@ export function UniverseField({
 }
 
 function truncateLabel(name: string, radius: number): string {
-  const maxChars = Math.max(4, Math.floor(radius / 4.2));
+  const maxChars = Math.max(4, Math.floor(radius / 5.2));
   if (name.length <= maxChars) return name;
   return `${name.slice(0, Math.max(3, maxChars - 1))}…`;
 }
