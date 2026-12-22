@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { IBM_Plex_Mono, Instrument_Serif, Syne } from "next/font/google";
 import { absoluteUrl, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -56,7 +57,10 @@ export default function RootLayout({
       lang="en"
       className={`${syne.variable} ${instrument.variable} ${plex.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
