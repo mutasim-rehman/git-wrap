@@ -32,7 +32,7 @@ export function chapterSurfaceClass(id: SlideId): string {
     case "universe":
       return "bg-ink text-bone";
     case "opensource":
-      return "bg-[#0a1a66] text-bone";
+      return "bg-[#2457ff] text-bone";
     case "achievements":
       return "bg-ink text-bone";
     case "interest":

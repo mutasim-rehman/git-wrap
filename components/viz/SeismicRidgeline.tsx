@@ -3,9 +3,17 @@
 import { useMemo } from "react";
 import type { ContributionDay } from "@/lib/types";
 
+type RidgeRow = {
+  fill: string;
+  stroke: string;
+  isPeak: boolean;
+};
+
+type PeakMarker = { x: number; yTop: number; yBase: number };
+
 /**
  * Joy Division / Unknown Pleasures-style seismic ridgeline.
- * Sqrt-boosted amplitude so the peak week rises dramatically above the field.
+ * Fill and stroke are separate paths so closed polygons never draw vertical side bars.
  */
 export function SeismicRidgeline({
   days,
@@ -20,16 +28,19 @@ export function SeismicRidgeline({
   peakCount: number;
   className?: string;
 }) {
-  const { paths, peakBand, peakMarker, width, height } = useMemo(
-    () => buildRidgelines(days, peakStart, peakEnd),
-    [days, peakStart, peakEnd],
+  const { rows, peakMarker, width, height } = useMemo(
+    () => buildRidgelines(days, peakStart, peakEnd, peakCount),
+    [days, peakStart, peakEnd, peakCount],
   );
 
   const caption = formatRange(peakStart, peakEnd);
 
   return (
     <div className={`flex w-full max-w-full min-h-0 flex-1 flex-col gap-2 ${className}`}>
-      <div className="relative min-h-0 w-full flex-1 overflow-hidden bg-ink" style={{ minHeight: "50vh" }}>
+      <div
+        className="relative mx-auto min-h-0 w-full max-w-4xl flex-1 overflow-hidden bg-ink lg:max-w-5xl"
+        style={{ minHeight: "50vh" }}
+      >
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="absolute inset-0 h-full w-full"
@@ -37,33 +48,51 @@ export function SeismicRidgeline({
           role="img"
           aria-label={`Contribution ridgeline with peak week totaling ${peakCount}`}
         >
+          <defs>
+            {/* Inset clip so open-contour endpoints never stack into a vertical side bar */}
+            <clipPath id="ridge-stroke-clip">
+              <rect x={40} y={0} width={width - 80} height={height} />
+            </clipPath>
+          </defs>
           <rect width={width} height={height} fill="#0c0b09" />
-          {/* Subtle elevation ticks */}
           <g stroke="#f3eee4" strokeWidth={0.4} opacity={0.12}>
-            {[0.25, 0.5, 0.75].map((t) => (
+            {[0.28, 0.5, 0.72].map((t) => (
               <line
                 key={t}
-                x1={20}
+                x1={40}
                 y1={height * t}
-                x2={width - 20}
+                x2={width - 40}
                 y2={height * t}
                 strokeDasharray="3 6"
               />
             ))}
           </g>
-          {paths.map((row, index) => {
-            const isPeak = index >= peakBand.start && index <= peakBand.end;
-            return (
+
+          <g stroke="none" strokeWidth={0}>
+            {/* Occluded fills — never stroked (closed path would otherwise draw vertical side bars) */}
+            {rows.map((row, index) => (
+              <path key={`f-${index}`} d={row.fill} fill="#0c0b09" />
+            ))}
+          </g>
+
+          <g
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            clipPath="url(#ridge-stroke-clip)"
+          >
+            {/* Open top-contour strokes only */}
+            {rows.map((row, index) => (
               <path
-                key={index}
-                d={row.d}
-                fill="#0c0b09"
-                stroke={isPeak ? "#d6ff3f" : "#ff4a2a"}
-                strokeWidth={isPeak ? 2.6 : 1.2}
-                opacity={isPeak ? 1 : 0.78}
+                key={`s-${index}`}
+                d={row.stroke}
+                stroke={row.isPeak ? "#d6ff3f" : "#ff4a2a"}
+                strokeWidth={row.isPeak ? 2.8 : 1.25}
+                opacity={row.isPeak ? 1 : 0.78}
               />
-            );
-          })}
+            ))}
+          </g>
+
           {peakMarker ? (
             <g>
               <line
@@ -81,7 +110,7 @@ export function SeismicRidgeline({
           ) : null}
         </svg>
       </div>
-      <div className="flex flex-wrap items-end gap-3 shrink-0">
+      <div className="mx-auto flex w-full max-w-4xl flex-wrap items-end gap-3 shrink-0 lg:max-w-5xl">
         <p className="font-display text-5xl font-extrabold tracking-[-0.05em] text-vermilion sm:text-6xl">
           {peakCount}
         </p>
@@ -93,27 +122,38 @@ export function SeismicRidgeline({
   );
 }
 
-function buildRidgelines(days: ContributionDay[], peakStart: string, peakEnd: string) {
-  const width = 720;
-  const height = 680;
+function buildRidgelines(
+  days: ContributionDay[],
+  peakStart: string,
+  peakEnd: string,
+  peakCount: number,
+) {
+  const width = 960;
+  const height = 560;
   const weeks = chunkWeeks(days);
-  // Prefer denser stacking for drama — show ~32 most recent weeks when available
   const rowCount = Math.min(32, Math.max(22, weeks.length));
-  const rows = weeks.slice(-rowCount);
-  const dayMax = Math.max(1, ...rows.flatMap((w) => w.map((d) => d.count)));
-  const weekTotals = rows.map((w) => w.reduce((s, d) => s + d.count, 0));
-  const weekMax = Math.max(1, ...weekTotals);
-  const padX = 18;
-  const padTop = 80;
-  const padBot = 24;
+  const weekRows = weeks.slice(-rowCount);
+  const dayMax = Math.max(1, ...weekRows.flatMap((w) => w.map((d) => d.count)));
+  const weekTotals = weekRows.map((w) => w.reduce((s, d) => s + d.count, 0));
+  const peakWeekTotal = Math.max(peakCount, ...weekTotals.filter((_, i) => {
+    const week = weekRows[i]!;
+    return week.some((d) => d.date >= peakStart && d.date <= peakEnd);
+  }), 1);
+  // Normalize against the stronger of peak-week total and max daily peak
+  const scaleRef = Math.max(peakWeekTotal, dayMax);
+
+  // ≥18% top headroom so the crest never clips at y=0
+  const padTop = Math.ceil(height * 0.18);
+  const padBot = 28;
+  const padX = 28;
   const usableH = height - padTop - padBot;
   const rowGap = usableH / Math.max(1, rowCount - 1);
-  // Max ridge height: dominate the canvas so the peak rises unmistakably
-  const maxElev = height * 0.62;
+  // Max elevation leaves the crest inside the headroom band
+  const maxElev = usableH * 0.92;
 
   let peakBand = { start: rowCount - 1, end: rowCount - 1 };
   let found = false;
-  rows.forEach((week, i) => {
+  weekRows.forEach((week, i) => {
     const inPeak = week.some((d) => d.date >= peakStart && d.date <= peakEnd);
     if (inPeak) {
       if (!found) {
@@ -125,45 +165,90 @@ function buildRidgelines(days: ContributionDay[], peakStart: string, peakEnd: st
     }
   });
 
-  type PeakMarker = { x: number; yTop: number; yBase: number };
   const markers: PeakMarker[] = [];
+  let rawMaxElev = 0;
 
-  const paths = rows.map((week, i) => {
+  // First pass: compute elevations, track absolute max for final clamp
+  const computed = weekRows.map((week, i) => {
     const baseline = padTop + i * rowGap;
-    const samples = resampleWeek(week, 72);
-    const weekNorm = Math.pow(weekTotals[i]! / weekMax, 0.32);
+    const samples = resampleWeek(week, 80);
+    const weekTotal = weekTotals[i]!;
+    const weekNorm = Math.pow(weekTotal / scaleRef, 0.36);
     const isPeak = i >= peakBand.start && i <= peakBand.end;
-    // Week-total scales the whole ridge; peak week punches dramatically above the field
-    const weekScale = (0.12 + weekNorm * 0.88) * (isPeak ? 1.85 : 0.92);
-    let d = `M ${padX} ${baseline}`;
-    let maxLocalElev = 0;
-    let maxLocalX = padX;
+    const weekScale = (0.18 + weekNorm * 0.82) * (isPeak ? 1.45 : 0.88);
+
+    const points: { x: number; y: number; elev: number }[] = [];
     samples.forEach((count, s) => {
       const x = padX + (s / (samples.length - 1)) * (width - padX * 2);
-      const dayNorm = Math.pow(count / dayMax, 0.4);
-      // Blend day shape with week envelope so peak week always towers
-      const elev = (dayNorm * 0.55 + weekNorm * 0.45) * maxElev * weekScale;
+      const dayNorm = Math.pow(count / scaleRef, 0.42);
+      let elev = (dayNorm * 0.5 + weekNorm * 0.5) * maxElev * weekScale;
+      // Force open-contour endpoints onto the baseline so no vertical side walls form
+      if (s === 0 || s === samples.length - 1) elev = 0;
+      rawMaxElev = Math.max(rawMaxElev, elev);
+      points.push({ x, y: baseline - elev, elev });
+    });
+    return { baseline, points, isPeak };
+  });
+
+  // Scale down if any crest would pierce the headroom (y < padTop * 0.15 floor)
+  const crestFloor = padTop * 0.35;
+  const overshoot = computed.reduce((max, row) => {
+    const minY = Math.min(...row.points.map((p) => p.y));
+    return Math.min(max, minY);
+  }, Infinity);
+  const compress =
+    overshoot < crestFloor && rawMaxElev > 0
+      ? (computed[0]!.baseline - crestFloor) / rawMaxElev
+      : 1;
+  const scale = Math.min(1, compress * 0.98);
+
+  const rows: RidgeRow[] = computed.map((row) => {
+    let maxLocalElev = 0;
+    let maxLocalX = padX;
+    const scaled = row.points.map((p) => {
+      const elev = p.elev * scale;
+      const y = row.baseline - elev;
       if (elev > maxLocalElev) {
         maxLocalElev = elev;
-        maxLocalX = x;
+        maxLocalX = p.x;
       }
-      d += ` L ${x.toFixed(1)} ${(baseline - elev).toFixed(1)}`;
+      return { x: p.x, y };
     });
-    d += ` L ${width - padX} ${baseline} Z`;
 
-    if (isPeak && maxLocalElev > 0) {
+    const stroke =
+      scaled.length === 0
+        ? ""
+        : `M ${scaled[0]!.x.toFixed(1)} ${scaled[0]!.y.toFixed(1)}` +
+          scaled
+            .slice(1)
+            .map((p) => ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+            .join("");
+
+    // Fill closes along the baseline only — never stroked, so side edges stay invisible
+    const fill =
+      scaled.length === 0
+        ? ""
+        : `M ${scaled[0]!.x.toFixed(1)} ${scaled[0]!.y.toFixed(1)}` +
+          scaled
+            .slice(1)
+            .map((p) => ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+            .join("") +
+          ` L ${scaled[scaled.length - 1]!.x.toFixed(1)} ${row.baseline.toFixed(1)}` +
+          ` L ${scaled[0]!.x.toFixed(1)} ${row.baseline.toFixed(1)} Z`;
+
+    if (row.isPeak && maxLocalElev > 0) {
       markers.push({
         x: maxLocalX,
-        yTop: baseline - maxLocalElev - 8,
-        yBase: baseline + 4,
+        yTop: row.baseline - maxLocalElev - 6,
+        yBase: row.baseline + 4,
       });
     }
-    return { d };
+
+    return { fill, stroke, isPeak: row.isPeak };
   });
 
   const peakMarker: PeakMarker | null = markers[markers.length - 1] ?? null;
-
-  return { paths, peakBand, peakMarker, width, height };
+  return { rows, peakMarker, width, height };
 }
 
 function chunkWeeks(days: ContributionDay[]): ContributionDay[][] {

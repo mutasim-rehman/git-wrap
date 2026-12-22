@@ -11,7 +11,7 @@ const ACID = "#d6ff3f";
 
 /**
  * Immersive electric-cobalt constellation — sibling to the acid Evolution chapter.
- * Star sizes reflect observed activity only; never invents contributions.
+ * Full-bleed SVG (slice) over a unified cobalt stage — no letterbox bands.
  */
 export function OssStarChart({
   story,
@@ -30,6 +30,15 @@ export function OssStarChart({
         className="relative min-h-0 w-full flex-1 overflow-hidden"
         style={{ minHeight: "48vh", background: COBALT }}
       >
+        {/* Soft radial depth painted in CSS so the SVG never introduces a darker letterboxed plate */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 70% 60% at 50% 42%, #3a6bff 0%, #2457ff 55%, #2457ff 100%)",
+          }}
+        />
         <svg
           viewBox="0 0 720 560"
           className="absolute inset-0 h-full w-full"
@@ -37,35 +46,7 @@ export function OssStarChart({
           role="img"
           aria-label="Open-source ecosystem star chart"
         >
-          <defs>
-            <radialGradient id="oss-cobalt-sky" cx="50%" cy="42%" r="70%">
-              <stop offset="0%" stopColor="#3a6bff" />
-              <stop offset="55%" stopColor={COBALT} />
-              <stop offset="100%" stopColor="#0a1a66" />
-            </radialGradient>
-          </defs>
-          <rect width="720" height="560" fill="url(#oss-cobalt-sky)" />
-
-          {/* Deep ink frame — Swiss editorial */}
-          <rect
-            x="14"
-            y="14"
-            width="692"
-            height="532"
-            fill="none"
-            stroke={INK}
-            strokeWidth="3"
-          />
-          <rect
-            x="22"
-            y="22"
-            width="676"
-            height="516"
-            fill="none"
-            stroke={BONE}
-            strokeWidth="0.8"
-            opacity="0.35"
-          />
+          {/* Transparent SVG — stage cobalt comes from CSS, eliminating letterbox plates */}
 
           {/* Orbital rings + coordinate ticks */}
           <g fill="none" stroke={BONE} strokeWidth="0.7" opacity="0.28">
@@ -85,7 +66,6 @@ export function OssStarChart({
               );
             })}
           </g>
-          {/* Tick marks on outer ring */}
           <g stroke={BONE} strokeWidth="1.2" opacity="0.45">
             {Array.from({ length: 36 }, (_, i) => {
               const a = (i / 36) * Math.PI * 2;
@@ -103,12 +83,10 @@ export function OssStarChart({
             })}
           </g>
 
-          {/* Dust field */}
           {chart.dust.map((p, i) => (
             <circle key={`d-${i}`} cx={p.x} cy={p.y} r={p.r} fill={BONE} opacity={p.o} />
           ))}
 
-          {/* Weighted constellation links */}
           <g fill="none">
             {chart.links.map((link, i) => (
               <line
@@ -124,7 +102,6 @@ export function OssStarChart({
             ))}
           </g>
 
-          {/* Named stars — large, high-contrast labels */}
           {chart.stars.map((star) => (
             <g key={star.id}>
               <circle
@@ -144,7 +121,6 @@ export function OssStarChart({
                 stroke={INK}
                 strokeWidth="1"
               />
-              {/* Label plate for readability */}
               <rect
                 x={star.lx - star.labelW / 2}
                 y={star.ly - 13}
@@ -152,7 +128,6 @@ export function OssStarChart({
                 height={26}
                 fill={INK}
                 opacity="0.82"
-                rx="0"
               />
               <text
                 x={star.lx}
@@ -218,17 +193,14 @@ function layoutStars(story: OpenSourceStory) {
   const cx = 360;
   const cy = 290;
 
-  // Place labels with collision avoidance (simple radial push)
   const raw = unique.map((name, i) => {
     const angle = -Math.PI / 2 + (i / Math.max(1, unique.length)) * Math.PI * 2;
-    // Keep stars inside the framed field so labels never clip
     const radius = 95 + (i % 3) * 42 + (i % 2) * 16;
     const weight = Math.max(0.35, 1 - i * 0.08);
     const rawLabel = name.includes("/") ? (name.split("/").pop() ?? name) : name;
     const label = truncateLabel(rawLabel, 12).toUpperCase();
     const x = cx + Math.cos(angle) * radius;
     const y = cy + Math.sin(angle) * radius * 0.82;
-    // Label offset slightly outward, then clamped hard
     const lx = clamp(cx + Math.cos(angle) * (radius + 28), 70, 650);
     const ly = clamp(cy + Math.sin(angle) * (radius + 28) * 0.82, 100, 500);
     return {
@@ -243,7 +215,6 @@ function layoutStars(story: OpenSourceStory) {
     };
   });
 
-  // Nudge overlapping labels
   for (let pass = 0; pass < 4; pass++) {
     for (let i = 0; i < raw.length; i++) {
       for (let j = i + 1; j < raw.length; j++) {

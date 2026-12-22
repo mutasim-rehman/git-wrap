@@ -207,9 +207,21 @@ function strongestStat(data: WrapData, total: number | null): { label: string; v
     return { label: "Peak-week contributions", value: formatNumber(peak.count) };
   }
   if (total != null) {
-    return { label: "Verified contributions", value: formatNumber(total) };
+    return { label: "Contributions", value: formatNumber(total) };
   }
   return { label: "Developer identity", value: data.archetype.title };
+}
+
+/** Avoid "12× · 12× your previous self" — prefer a single phrase when label already carries the value. */
+function badgePhrase(badge: { label: string; value: string }, { combine }: { combine: boolean }) {
+  const label = badge.label.trim();
+  const value = badge.value.trim();
+  const labelHasValue =
+    label.toLowerCase().includes(value.toLowerCase()) ||
+    label.replace(/\s+/g, "").toLowerCase().startsWith(value.replace(/\s+/g, "").toLowerCase());
+  if (labelHasValue) return label;
+  if (!combine) return label;
+  return `${value} · ${label}`;
 }
 
 function YearCard({
@@ -299,7 +311,7 @@ function YearCard({
           </div>
           <div style={{ position: "relative", zIndex: 1 }}>
             <div style={{ fontFamily: MONO, fontSize: 12, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.55 }}>
-              Verified contributions
+              Contributions
             </div>
             <div
               style={{
@@ -318,7 +330,6 @@ function YearCard({
                 marginTop: 14,
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 10,
                 background: accent,
                 color: INK,
                 padding: "10px 14px",
@@ -329,9 +340,7 @@ function YearCard({
                 textTransform: "uppercase",
               }}
             >
-              <span>{badge.value}</span>
-              <span style={{ opacity: 0.7 }}>·</span>
-              <span style={{ fontWeight: 500 }}>{badge.label}</span>
+              {badgePhrase(badge, { combine: false })}
             </div>
           </div>
           <div
@@ -466,7 +475,7 @@ function YearCard({
             opacity: 0.55,
           }}
         >
-          Verified contributions
+          Contributions
         </div>
         <div
           style={{
@@ -498,29 +507,54 @@ function YearCard({
           flexShrink: 0,
         }}
       >
-        <span
-          style={{
-            fontSize: story ? 36 : 28,
-            fontWeight: 800,
-            letterSpacing: "-0.04em",
-            lineHeight: 1,
-          }}
-        >
-          {badge.value}
-        </span>
-        <span
-          style={{
-            fontFamily: MONO,
-            fontSize: story ? 13 : 12,
-            fontWeight: 600,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            textAlign: "right",
-            maxWidth: "48%",
-          }}
-        >
-          {badge.label}
-        </span>
+        {(() => {
+          const phrase = badgePhrase(badge, { combine: true });
+          const labelHasValue =
+            badge.label.toLowerCase().includes(badge.value.toLowerCase());
+          if (labelHasValue) {
+            return (
+              <span
+                style={{
+                  fontSize: story ? 28 : 22,
+                  fontWeight: 800,
+                  letterSpacing: "-0.03em",
+                  lineHeight: 1.1,
+                  textTransform: "uppercase",
+                  fontFamily: MONO,
+                }}
+              >
+                {phrase}
+              </span>
+            );
+          }
+          return (
+            <>
+              <span
+                style={{
+                  fontSize: story ? 36 : 28,
+                  fontWeight: 800,
+                  letterSpacing: "-0.04em",
+                  lineHeight: 1,
+                }}
+              >
+                {badge.value}
+              </span>
+              <span
+                style={{
+                  fontFamily: MONO,
+                  fontSize: story ? 13 : 12,
+                  fontWeight: 600,
+                  letterSpacing: "0.12em",
+                  textTransform: "uppercase",
+                  textAlign: "right",
+                  maxWidth: "48%",
+                }}
+              >
+                {badge.label}
+              </span>
+            </>
+          );
+        })()}
       </div>
 
       {/* Risograph archetype plate — fills remaining canvas */}
