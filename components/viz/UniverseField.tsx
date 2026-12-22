@@ -27,7 +27,7 @@ export function UniverseField({
   const reduceMotion = useReducedMotion();
   const [selected, setSelected] = useState<string | null>(null);
   const width = 640;
-  const height = 400;
+  const height = 520;
 
   const packed = useMemo(() => {
     const anchor = Date.parse("2026-12-22T00:00:00Z");
@@ -88,20 +88,40 @@ export function UniverseField({
 
   const active = items.find((item) => item.fullName === selected) ?? null;
 
+  const frame = useMemo(() => {
+    if (!packed.length) return { x: 0, y: 0, w: width, h: height };
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const circle of packed) {
+      minX = Math.min(minX, circle.x - circle.r);
+      minY = Math.min(minY, circle.y - circle.r);
+      maxX = Math.max(maxX, circle.x + circle.r);
+      maxY = Math.max(maxY, circle.y + circle.r);
+    }
+    const pad = 28;
+    const x = Math.max(0, minX - pad);
+    const y = Math.max(0, minY - pad);
+    const w = Math.min(width, maxX + pad) - x;
+    const h = Math.min(height, maxY + pad) - y;
+    return { x, y, w: Math.max(w, 120), h: Math.max(h, 120) };
+  }, [packed, width, height]);
+
   return (
-    <div className={`relative w-full max-w-full ${className}`}>
+    <div className={`relative flex w-full max-w-full flex-col ${className}`}>
       <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-auto w-full max-w-4xl overflow-visible"
+        viewBox={`${frame.x} ${frame.y} ${frame.w} ${frame.h}`}
+        className="mx-auto h-auto w-full max-w-4xl flex-1 overflow-visible"
         role="img"
         aria-label="Project universe bubble field"
       >
-        <rect width={width} height={height} fill="#f3eee4" />
+        <rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} fill="#f3eee4" />
         {Array.from({ length: 36 }).map((_, i) => (
           <circle
             key={i}
-            cx={(i * 97) % width}
-            cy={(i * 53) % height}
+            cx={frame.x + ((i * 97) % frame.w)}
+            cy={frame.y + ((i * 53) % frame.h)}
             r={1.1}
             fill="rgba(12,11,9,0.05)"
           />

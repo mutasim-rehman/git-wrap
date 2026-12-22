@@ -74,7 +74,7 @@ export function Finale({
     if (navigator.share) {
       await navigator.share({
         title: `${data.profile.login}'s ${data.year} GitWrap`,
-        text: `${data.archetype.title} · ${total != null ? formatNumber(total) : ""} verified contributions`,
+        text: `${data.archetype.title}${total != null ? ` · ${formatNumber(total)} contributions` : ""}`,
         url: window.location.href,
       });
       return;
@@ -92,8 +92,8 @@ export function Finale({
           Collectible artwork
         </h2>
         <p className="mt-1 font-serif text-base italic text-bone/75 sm:text-lg">
-          Four shareable artifacts · three aspect ratios · one snapshot total
-          {total != null ? ` (${formatNumber(total)})` : ""}
+          Four artworks · three formats
+          {total != null ? ` · ${formatNumber(total)} contributions` : ""}
         </p>
       </div>
 
@@ -215,11 +215,8 @@ export function Finale({
           </button>
 
           <p className="font-mono text-[10px] leading-4 text-bone/50">
-            Snapshot {snapshot.window.fromDate} → {snapshot.window.toDate}
-            {snapshot.provenance.includesPrivateContributions
-              ? " · includes private contribution counts"
-              : " · public-safe share"}
-            {total != null ? ` · ${formatNumber(total)} verified` : ""}
+            {snapshot.window.fromDate} – {snapshot.window.toDate}
+            {total != null ? ` · ${formatNumber(total)} contributions` : ""}
           </p>
         </div>
       </div>

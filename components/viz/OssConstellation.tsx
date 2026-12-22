@@ -124,7 +124,11 @@ export function OssConstellation({
     <div className={`relative w-full max-w-full ${className}`}>
       {pr ? (
         <div className="mb-4 flex flex-wrap gap-2">
-          {STATUS_CHIP.map((chip) => {
+          {STATUS_CHIP.filter((chip) => {
+            // Never show null/sampled state chips beside a complete submitted total.
+            if (chip.key === "submitted") return pr.submitted != null;
+            return pr.complete && pr[chip.key] != null;
+          }).map((chip) => {
             const value = pr[chip.key];
             return (
               <span
@@ -139,7 +143,11 @@ export function OssConstellation({
               </span>
             );
           })}
-          {!pr.complete && pr.note ? (
+          {!pr.complete && pr.submitted != null && pr.merged == null ? (
+            <span className="w-full font-mono text-[10px] text-bone/50">
+              Authored total only — state breakdown needs a signed-in census
+            </span>
+          ) : !pr.complete && pr.note ? (
             <span className="w-full font-mono text-[10px] text-bone/50">{pr.note}</span>
           ) : null}
         </div>

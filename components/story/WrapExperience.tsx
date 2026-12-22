@@ -11,6 +11,14 @@ import type { SlideId, WrapData, WrapError } from "@/lib/types";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
 import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { Finale } from "./Finale";
+import {
+  IconAnalytics,
+  IconPause,
+  IconPlay,
+  IconShare,
+  IconSpeaker,
+  IconStory,
+} from "./NavIcons";
 import { SlideView, slideTheme } from "./slides";
 
 const SLIDE_MS = 8500;
@@ -204,47 +212,59 @@ export function WrapExperience({
                 / {data.year} / @{data.profile.login}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <div className="flex overflow-hidden border border-current/25">
                 <button
                   type="button"
                   aria-pressed
-                  className="bg-current/15 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] sm:text-[11px]"
+                  aria-label="Story mode"
+                  title="Story"
+                  className="bg-current/15 px-2 py-1.5"
                 >
-                  Story
+                  <IconStory className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode("analytics")}
-                  className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] opacity-70 sm:text-[11px]"
+                  aria-label="Analytics mode"
+                  title="Analytics"
+                  className="px-2 py-1.5 opacity-70"
                 >
-                  Analytics
+                  <IconAnalytics className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
               </div>
               <button
                 type="button"
                 aria-pressed={soundOn}
                 aria-label={soundOn ? "Mute sound" : "Enable sound"}
+                title={soundOn ? "Sound on" : "Sound off"}
                 onClick={() => setSoundOn((value) => !value)}
-                className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:text-xs"
+                className="p-1.5 opacity-70"
               >
-                {soundOn ? "Sound on" : "Sound off"}
+                <IconSpeaker on={soundOn} className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
               <button
                 type="button"
                 aria-pressed={paused}
                 aria-label={paused ? "Play story" : "Pause story"}
+                title={paused ? "Play" : "Pause"}
                 onClick={() => setPaused((value) => !value)}
-                className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:text-xs"
+                className="p-1.5 opacity-70"
               >
-                {paused ? "Play" : "Pause"}
+                {paused ? (
+                  <IconPlay className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                ) : (
+                  <IconPause className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => go(slides.length - 1)}
-                className="hidden font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:inline sm:text-xs"
+                aria-label="Open share studio"
+                title="Share"
+                className="p-1.5 opacity-70"
               >
-                Poster
+                <IconShare className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </button>
             </div>
           </div>

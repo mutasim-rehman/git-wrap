@@ -294,6 +294,7 @@ describe("synthetic ground truth", () => {
   });
 
   it("compares 2026 year-to-date with the same window of 2025", () => {
+    const asOf = new Date("2026-12-21T12:00:00Z");
     const current = fillYear(2026, 1).filter((day) => day.date <= "2026-12-21");
     const previous = fillYear(2025, 2);
     const report = analyzeYoy({
@@ -307,8 +308,11 @@ describe("synthetic ground truth", () => {
         repo({ name: "prior-late", createdAt: "2025-12-30T00:00:00Z" }),
         repo({ name: "prior-early", createdAt: "2025-03-01T00:00:00Z" }),
       ],
+      asOf,
     });
     expect(report.comparison).toBe("aligned-window");
+    expect(report.window?.previousTo).toBe("2025-12-21");
+    expect(report.window?.previousTo).not.toBe("2025-12-31");
     const contributions = report.deltas.find((item) => item.metric === "Contributions");
     expect(contributions?.current).toBe(current.length);
     expect(contributions?.previous).toBe(current.length * 2);
@@ -317,9 +321,11 @@ describe("synthetic ground truth", () => {
     expect(repos?.current).toBe(1);
     expect(repos?.previous).toBe(1);
     expect(report.evidence?.method).toContain("Matched window");
+    expect(report.window?.note).not.toMatch(/Jan 1–Dec 31/);
   });
 
-  it("labels a full-year fallback when the prior calendar stops early", () => {
+  it("keeps an incomplete year on the matched window even when prior days end early", () => {
+    const asOf = new Date("2026-12-21T12:00:00Z");
     const current = fillYear(2026, 1).filter((day) => day.date <= "2026-12-21");
     const previous = fillYear(2025, 3).filter((day) => day.date <= "2025-06-01");
     const report = analyzeYoy({
@@ -328,10 +334,12 @@ describe("synthetic ground truth", () => {
       previousDays: previous,
       previousTotal: 100,
       repos: [],
+      asOf,
     });
-    expect(report.comparison).toBe("full-year");
-    expect(report.window?.note).toContain("not apples-to-apples");
-    expect(report.evidence?.confidence).toBe("low");
+    expect(report.comparison).toBe("aligned-window");
+    expect(report.window?.previousTo).toBe("2025-12-21");
+    expect(report.window?.note).not.toMatch(/Jan 1–Dec 31/);
+    expect(report.window?.note).not.toContain("not apples-to-apples");
   });
 
   it("flags a weekday that beats the developer's own baseline", () => {

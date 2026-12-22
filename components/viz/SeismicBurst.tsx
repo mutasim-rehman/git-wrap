@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ContributionDay } from "@/lib/types";
-import { HandArrow, HandCircle } from "./HandInk";
 
 type DayCell = ContributionDay & { inPeak: boolean };
 
@@ -103,11 +102,11 @@ export function SeismicBurst({
                 <circle
                   cx={x}
                   cy={y}
-                  r={r + 5}
+                  r={r + 4}
                   fill="none"
                   stroke="#0c0b09"
-                  strokeWidth="1.6"
-                  strokeDasharray="3 3"
+                  strokeWidth="2"
+                  opacity="0.55"
                 />
               ) : null}
             </g>
@@ -115,23 +114,18 @@ export function SeismicBurst({
         })}
       </svg>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3 sm:gap-5">
-        <HandCircle stroke="#0c0b09" className="shrink-0">
-          <span className="px-3 py-1 font-display text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">
+      <div className="mt-4 flex flex-wrap items-end gap-4 sm:gap-6">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink/55">Peak week</p>
+          <p className="font-display text-5xl font-extrabold tracking-tight text-ink sm:text-6xl">
             {peakCount}
-          </span>
-        </HandCircle>
-        <div className="min-w-0">
-          <HandArrow
-            label={
-              drivingRepos[focus]?.name
-                ? `driving · ${drivingRepos[focus]!.name}`
-                : "peak week burst"
-            }
-            stroke="#0c0b09"
-            direction="right"
-          />
+          </p>
         </div>
+        <p className="mb-2 max-w-xs font-serif text-lg italic leading-7 text-ink/80">
+          {drivingRepos[focus]?.name
+            ? `Driven by ${drivingRepos[focus]!.name}`
+            : "The densest week of the year"}
+        </p>
       </div>
 
       {drivingRepos.length > 0 ? (

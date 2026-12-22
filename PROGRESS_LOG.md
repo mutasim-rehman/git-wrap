@@ -4,6 +4,36 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Final Art Direction — Pass 1 (2026-12-22)
+
+### Data integrity
+
+- **Matched YTD YoY**: `analyzeYoy` always slices both years to `yearRange` Jan 1 → `toDate` (mirrored prior via `mirrorPriorDate`, leap-day clamped). Incomplete years never compare against Dec 31 priors and never label `Jan 1–Dec 31`. Live `@mutasim-rehman`: **174 → 2,094** on `Jan 1–Dec 22, 2025 vs. Jan 1–Dec 22, 2026`.
+- **PR status invariant**: public Search keeps `submitted` total_count and **omits** sampled merged/open/closed. GraphQL census remains exact when complete. Unit tests enforce the invariant.
+- **Copy distinctions**: repositories created vs activity; repo language classifications (not proficiency).
+
+### Storytelling
+
+- Dropped thin interest/languages slide unless ≥3 gained languages or ≥3 revivals
+- Purged Story jargon (`snapshot total`, `verified contributions`, tapestry/disclaimer methodology language) — methodology stays in Analytics
+- Human YoY beats use exact matched calendar labels
+
+### Art direction
+
+- Opening → `FlowFieldCanvas` Fidenza-style contribution flow-field
+- Identity → large `ArchetypeArchitecture` (not a tiny crest)
+- Collectibles → foil `CollectibleCard` carousel
+- Removed HandInk ovals/arrows/extruded shadows from Evolution + Peak
+- Compact SVG icon nav (Story/Analytics/sound/pause/share)
+- Universe tight crop viewBox; OSS shows authored total only in public mode
+
+### Checks / artifacts
+
+- `eslint`, `tsc --noEmit`, `npm test` (**86**), `npm run build` + production start
+- `/opt/cursor/artifacts/final-p1-01-opening.png` … `final-p1-08-desktop-identity.png`
+
+---
+
 ## Phase 4 — Final visual polish pass (2026-12-22)
 
 ### Why

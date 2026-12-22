@@ -1,4 +1,6 @@
 import type { ContributionDay, RepoSummary } from "@/lib/types";
+import { yearRange } from "@/lib/validate";
+import { mirrorPriorDate } from "@/lib/wrap/snapshot";
 import { computeRhythm } from "@/lib/wrap/rhythm";
 import { round1 } from "./stats";
 import type { YoyDelta, YoyReport } from "./types";
@@ -10,13 +12,6 @@ function monthDay(iso: string): string {
 
 function sumCounts(days: ContributionDay[]): number {
   return days.reduce((total, day) => total + day.count, 0);
-}
-
-function extremeDate(days: ContributionDay[], which: "min" | "max"): string {
-  return days.reduce(
-    (best, day) => (which === "min" ? (day.date < best ? day.date : best) : day.date > best ? day.date : best),
-    days[0]?.date ?? "",
-  );
 }
 
 function languagesOf(repos: RepoSummary[], year: number, cutoff: string | null): string[] {
@@ -43,13 +38,77 @@ function delta(metric: string, current: number, previous: number): YoyDelta {
   };
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** Human label: `Jan 1–Dec 22, 2025`. Never invents Dec 31 for an incomplete window. */
+export function formatWindowSpan(fromDate: string, toDate: string, year: number): string {
+  const fromParts = fromDate.split("-").map(Number);
+  const toParts = toDate.split("-").map(Number);
+  const fromMonth = MONTHS[(fromParts[1] ?? 1) - 1] ?? "Jan";
+  const toMonth = MONTHS[(toParts[1] ?? 1) - 1] ?? "Jan";
+  const fromDay = fromParts[2] ?? 1;
+  const toDay = toParts[2] ?? 1;
+  if (fromMonth === toMonth) {
+    return `${fromMonth} ${fromDay}–${toDay}, ${year}`;
+  }
+  return `${fromMonth} ${fromDay}–${toMonth} ${toDay}, ${year}`;
+}
+
+/** Matched YTD copy used in Story beats and Analytics notes. */
+export function formatMatchedWindowLabel(
+  currentFrom: string,
+  currentTo: string,
+  currentYear: number,
+  previousFrom: string,
+  previousTo: string,
+  previousYear: number,
+): string {
+  return `${formatWindowSpan(previousFrom, previousTo, previousYear)} vs. ${formatWindowSpan(currentFrom, currentTo, currentYear)}`;
+}
+
+function sliceByInclusiveWindow(
+  days: ContributionDay[],
+  fromDate: string,
+  toDate: string,
+): ContributionDay[] {
+  return days.filter((day) => day.date >= fromDate && day.date <= toDate);
+}
+
+/**
+ * Year-over-year comparison on an exact calendar window.
+ *
+ * When `year` is the current (incomplete) year, prior-year totals are summed
+ * strictly over Jan 1 → the same month/day as `yearRange(...).toDate`
+ * (leap-day clamped). Incomplete years never compare against a full Dec 31 prior.
+ */
 export function analyzeYoy(input: {
   year: number;
   currentDays: ContributionDay[];
   previousDays: ContributionDay[] | null;
   previousTotal: number | null;
   repos: RepoSummary[];
+  /** Report "as of" instant — Date or ISO string. Controls incomplete-year cutoff. */
+  asOf?: Date | string;
 }): YoyReport {
+  const asOf =
+    input.asOf instanceof Date
+      ? input.asOf
+      : input.asOf
+        ? new Date(input.asOf)
+        : new Date();
   const previousYear = input.year - 1;
   const unavailable: YoyReport = {
     available: false,
@@ -62,39 +121,72 @@ export function analyzeYoy(input: {
     evidence: null,
   };
 
-  const current = input.currentDays.filter((day) => day.date.startsWith(String(input.year)));
-  const previous = (input.previousDays ?? []).filter((day) => day.date.startsWith(String(previousYear)));
-  if (!current.length || !previous.length) return unavailable;
+  const range = yearRange(input.year, asOf);
+  const currentFrom = range.fromDate;
+  const currentTo = range.toDate;
+  const previousFrom = `${previousYear}-01-01`;
+  const previousTo = mirrorPriorDate(currentTo, previousYear);
+  const incompleteYear =
+    asOf.getUTCFullYear() === input.year && currentTo < `${input.year}-12-31`;
 
-  const currentFrom = extremeDate(current, "min");
-  const currentTo = extremeDate(current, "max");
-  const cutoff = monthDay(currentTo);
-  const previousMax = extremeDate(previous, "max");
-  const aligned = monthDay(previousMax) >= cutoff;
+  const currentAll = input.currentDays.filter((day) => day.date.startsWith(String(input.year)));
+  const previousAll = (input.previousDays ?? []).filter((day) =>
+    day.date.startsWith(String(previousYear)),
+  );
+  if (!currentAll.length || !previousAll.length) return unavailable;
 
-  const currentSlice = current.filter((day) => monthDay(day.date) <= cutoff);
-  const previousSlice = aligned
-    ? previous.filter((day) => monthDay(day.date) <= cutoff)
-    : previous;
+  // Always slice both sides to the official calendar window — never activity extremes.
+  const currentSlice = sliceByInclusiveWindow(currentAll, currentFrom, currentTo);
+  const previousSlice = sliceByInclusiveWindow(previousAll, previousFrom, previousTo);
+
   const currentTotal = sumCounts(currentSlice);
   const previousWindowTotal = sumCounts(previousSlice);
   if (currentTotal <= 0 && previousWindowTotal <= 0) return unavailable;
 
-  const comparison = aligned ? "aligned-window" : "full-year";
-  const previousFrom = extremeDate(previousSlice, "min");
-  const previousTo = extremeDate(previousSlice, "max");
-  const note = aligned
-    ? `Matched window: ${input.year} ${currentFrom} through ${currentTo} against ${previousYear} ${previousFrom} through ${previousTo}. Totals are sums of those days, not the prior full-year headline.`
-    : `Only full-year totals exist for the overlap. Prior-year days end ${previousMax}, which is before the current cutoff ${currentTo}, so this comparison is not apples-to-apples and should not be read as a year-to-date change.`;
+  // Incomplete years ALWAYS use the matched YTD window. Full prior-year totals
+  // are never substituted, even when prior daily coverage is sparse.
+  const priorCoverageEnds = previousAll.reduce(
+    (max, day) => (day.date > max ? day.date : max),
+    previousAll[0]?.date ?? previousFrom,
+  );
+  const priorCoversWindow = priorCoverageEnds >= previousTo;
+  const comparison =
+    incompleteYear || priorCoversWindow || currentTo.endsWith("-12-31")
+      ? "aligned-window"
+      : "full-year";
 
+  // Safety: incomplete years must never claim Dec 31 endpoints.
+  if (incompleteYear && (currentTo.endsWith("-12-31") || previousTo.endsWith("-12-31"))) {
+    throw new Error(
+      `Incomplete year ${input.year} produced a Dec 31 YoY endpoint (${currentTo} / ${previousTo}).`,
+    );
+  }
+
+  const matchedLabel = formatMatchedWindowLabel(
+    currentFrom,
+    currentTo,
+    input.year,
+    previousFrom,
+    previousTo,
+    previousYear,
+  );
+  const note =
+    comparison === "aligned-window"
+      ? `Matched window ${matchedLabel}. Totals are sums of those calendar days, not a prior full-year headline.`
+      : `Prior-year days end ${priorCoverageEnds}, before the current cutoff ${currentTo}, so coverage is partial — still sliced to ${matchedLabel}, never a Dec 31 full-year substitute.`;
+
+  const cutoff = monthDay(currentTo);
   const currentRhythm = computeRhythm(currentSlice);
   const previousRhythm = computeRhythm(previousSlice);
   const currentNew = input.repos.filter(
-    (repo) => !repo.fork && repo.createdAt.startsWith(String(input.year)) && monthDay(repo.createdAt) <= cutoff,
+    (repo) =>
+      !repo.fork &&
+      repo.createdAt.startsWith(String(input.year)) &&
+      monthDay(repo.createdAt) <= cutoff,
   ).length;
   const previousNew = input.repos.filter((repo) => {
     if (repo.fork || !repo.createdAt.startsWith(String(previousYear))) return false;
-    if (aligned && monthDay(repo.createdAt) > cutoff) return false;
+    if (monthDay(repo.createdAt) > cutoff) return false;
     return true;
   }).length;
 
@@ -106,7 +198,7 @@ export function analyzeYoy(input: {
   ];
 
   const currentLangs = languagesOf(input.repos, input.year, cutoff);
-  const previousLangs = languagesOf(input.repos, previousYear, aligned ? cutoff : null);
+  const previousLangs = languagesOf(input.repos, previousYear, cutoff);
   const languageShift =
     currentLangs.length >= 2 && previousLangs.length >= 2
       ? {
@@ -115,8 +207,8 @@ export function analyzeYoy(input: {
         }
       : null;
 
-  const expected = aligned ? currentSlice.length : Math.max(currentSlice.length, previousSlice.length);
-  const dataCoverage = expected > 0 ? Math.min(currentSlice.length, previousSlice.length) / expected : 0;
+  const expectedDays = Math.max(1, currentSlice.length);
+  const dataCoverage = Math.min(1, previousSlice.length / expectedDays);
 
   return {
     available: true,
@@ -127,14 +219,18 @@ export function analyzeYoy(input: {
     previousWeeks: weeklySeries(previousSlice).map((week) => week.count),
     languageShift,
     evidence: {
-      method: `${note} New-repository counts use creation dates inside the same month-day cutoff when the windows align. Language shift compares primary languages of original repositories created in each window, and only when each window has at least two such languages. The prior full-year total argument is ignored once daily counts exist.`,
+      method: `${note} New-repository counts use creation dates inside the same month-day cutoff. Language shift compares primary languages of original repositories created in each window (a classification of repos, not a measure of developer proficiency), and only when each window has at least two such languages. The prior full-year total argument is ignored once daily counts exist.`,
       sampleSize: previousSlice.length,
       dataCoverage,
-      confidence: !aligned ? "low" : previousSlice.length >= 300 && currentSlice.length >= 300 ? "high" : "medium",
-      observation: `Contributions moved from ${previousWindowTotal} to ${currentTotal} (${deltas[0].percent == null ? "n/a" : `${deltas[0].percent > 0 ? "+" : ""}${deltas[0].percent}%`}) using a ${comparison === "aligned-window" ? "matched" : "full-year"} comparison.`,
-      interpretation: aligned
-        ? "These are year-over-year differences on the same calendar window. They are not a ranking against other developers."
-        : "The windows do not match, so the difference mixes a partial year with a longer prior year.",
+      confidence:
+        comparison !== "aligned-window"
+          ? "low"
+          : previousSlice.length >= 300 && currentSlice.length >= 300
+            ? "high"
+            : "medium",
+      observation: `Contributions moved from ${previousWindowTotal} to ${currentTotal} (${deltas[0].percent == null ? "n/a" : `${deltas[0].percent > 0 ? "+" : ""}${deltas[0].percent}%`}) using a matched calendar window.`,
+      interpretation:
+        "These are year-over-year differences on the same calendar dates. They are not a ranking against other developers.",
     },
   };
 }

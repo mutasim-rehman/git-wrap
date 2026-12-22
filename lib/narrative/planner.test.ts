@@ -231,7 +231,7 @@ describe("contribution totals", () => {
 });
 
 describe("PR status breakdown", () => {
-  it("distinguishes submitted, merged, open, and closed from Search samples", () => {
+  it("keeps Search submitted totals without inventing sampled state counts", () => {
     const breakdown = breakdownFromSearchItems(12, [
       {
         title: "Fix A",
@@ -253,11 +253,12 @@ describe("PR status breakdown", () => {
       },
     ]);
     expect(breakdown.submitted).toBe(12);
-    expect(breakdown.merged).toBe(1);
-    expect(breakdown.open).toBe(1);
-    expect(breakdown.closed).toBe(1);
+    expect(breakdown.merged).toBeNull();
+    expect(breakdown.open).toBeNull();
+    expect(breakdown.closed).toBeNull();
     expect(breakdown.complete).toBe(false);
     expect(breakdown.samples).toHaveLength(3);
+    expect(breakdown.note).toMatch(/omitted/i);
   });
 });
 

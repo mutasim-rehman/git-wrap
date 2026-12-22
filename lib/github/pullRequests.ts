@@ -50,6 +50,60 @@ function classifyState(node: PrNode): "open" | "merged" | "closed" {
 }
 
 /**
+ * Invariant: never present a complete `submitted` total beside sampled
+ * merged/open/closed counts as if they were comparable censuses.
+ */
+export function assertPrStatusInvariant(
+  breakdown: PullRequestStatusBreakdown,
+): string[] {
+  const errors: string[] = [];
+  const states = [breakdown.merged, breakdown.open, breakdown.closed];
+  const anyState = states.some((value) => value != null);
+  const allStates = states.every((value) => value != null);
+
+  if (breakdown.complete) {
+    if (breakdown.submitted == null || !allStates) {
+      errors.push("complete=true requires submitted + merged + open + closed");
+    } else if (breakdown.merged! + breakdown.open! + breakdown.closed! !== breakdown.submitted) {
+      errors.push(
+        `complete census must satisfy merged+open+closed === submitted (got ${breakdown.merged}+${breakdown.open}+${breakdown.closed} vs ${breakdown.submitted})`,
+      );
+    }
+  } else if (breakdown.submitted != null && anyState && !allStates) {
+    errors.push(
+      "partial state counts cannot sit beside a submitted total — omit states or mark a full lower-bound set",
+    );
+  } else if (
+    breakdown.submitted != null &&
+    allStates &&
+    breakdown.source === "search" &&
+    !breakdown.note
+  ) {
+    errors.push(
+      "search-sourced state counts beside submitted require an explicit incompleteness note",
+    );
+  }
+
+  // Hard ban: complete submitted with incomplete/sampled states pretending to match.
+  if (
+    breakdown.submitted != null &&
+    anyState &&
+    !breakdown.complete &&
+    breakdown.source === "search"
+  ) {
+    // Allowed only when states are all null (omit) — already covered above —
+    // or when note clearly marks lower-bound AND we still prefer omit in public mode.
+    if (allStates && (!breakdown.note || !/lower bound|sample|incomplete|omit/i.test(breakdown.note))) {
+      errors.push(
+        "sampled merged/open/closed must not appear beside a complete submitted total without a clear lower-bound/incomplete note",
+      );
+    }
+  }
+
+  return errors;
+}
+
+/**
  * Token-mode PR status via GraphQL (0 Search calls).
  * Paginates newest-first and stops once nodes fall before the year window.
  */
@@ -59,7 +113,7 @@ export async function fetchPullRequestStatus(
   fromDate: string,
   toDate: string,
   auth: GitHubAuth,
-  maxPages = 4,
+  maxPages = 8,
 ): Promise<PullRequestStatusBreakdown> {
   const samples: PullRequestSample[] = [];
   let submitted = 0;
@@ -119,18 +173,39 @@ export async function fetchPullRequestStatus(
     after = connection.pageInfo.endCursor;
   }
 
-  return {
+  const exhausted = sawOlder || pages < maxPages;
+  const complete = exhausted;
+  const breakdown: PullRequestStatusBreakdown = {
     submitted,
     merged,
     open,
     closed,
     samples,
     source: "graphql",
-    complete: sawOlder || pages < maxPages,
+    complete,
+    note: complete
+      ? undefined
+      : "GraphQL census stopped at the page budget before reaching the window start — treat counts as a lower bound, not a finished total.",
   };
+  const invariant = assertPrStatusInvariant(breakdown);
+  if (invariant.length) {
+    // Soften incomplete GraphQL into explicit lower-bound rather than mixing.
+    return {
+      ...breakdown,
+      complete: false,
+      note:
+        breakdown.note ??
+        "Pull request status is a lower bound from a partial GraphQL census.",
+    };
+  }
+  return breakdown;
 }
 
-/** Derive a partial breakdown from Search issue items (public mode sample). */
+/**
+ * Public Search mode: keep the complete `submitted` total_count, but NEVER
+ * derive merged/open/closed from a single sample page of (often external) items.
+ * Samples may still surface titles for storytelling without numeric state chips.
+ */
 export function breakdownFromSearchItems(
   submitted: number | null,
   items: {
@@ -142,9 +217,6 @@ export function breakdownFromSearchItems(
     pull_request?: { merged_at: string | null };
   }[],
 ): PullRequestStatusBreakdown {
-  let merged = 0;
-  let open = 0;
-  let closed = 0;
   const samples: PullRequestSample[] = [];
 
   for (const item of items) {
@@ -154,10 +226,6 @@ export function breakdownFromSearchItems(
       : item.state === "open"
         ? "open"
         : "closed";
-    if (status === "merged") merged += 1;
-    else if (status === "open") open += 1;
-    else closed += 1;
-
     const repo = item.repository_url?.replace("https://api.github.com/repos/", "") ?? "unknown";
     if (samples.length < 12 && item.title) {
       samples.push({
@@ -171,17 +239,23 @@ export function breakdownFromSearchItems(
     }
   }
 
-  return {
+  const breakdown: PullRequestStatusBreakdown = {
     submitted,
-    merged: items.length ? merged : null,
-    open: items.length ? open : null,
-    closed: items.length ? closed : null,
+    merged: null,
+    open: null,
+    closed: null,
     samples,
     source: "search",
     complete: false,
     note:
-      items.length > 0
-        ? "Merged / open / closed counts below reflect the Search sample page, not a complete census."
-        : "Public mode omits a full PR status census so a wrap stays within two Search calls.",
+      submitted != null
+        ? "Submitted total comes from Search total_count. Merged / open / closed are omitted in public mode so sampled page counts are never shown beside a complete total."
+        : "Public mode could not load a PR total. Merged / open / closed are omitted.",
   };
+
+  const errors = assertPrStatusInvariant(breakdown);
+  if (errors.length) {
+    throw new Error(`PR status invariant violated: ${errors.join("; ")}`);
+  }
+  return breakdown;
 }

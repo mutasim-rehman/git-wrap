@@ -276,7 +276,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
       );
     } else {
       limitations.push(
-        "Public mode uses two Search requests: pull request total and external pull requests. Merged / open / closed counts reflect the Search sample when available.",
+        "Public mode uses two Search requests: pull request total and external pull requests. Merged / open / closed are omitted so sampled page counts are never shown beside the complete submitted total.",
       );
     }
   }

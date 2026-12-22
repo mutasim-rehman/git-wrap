@@ -55,6 +55,7 @@ export function runIntelligence(input: IntelligenceInput): {
     previousDays: input.previousDays,
     previousTotal: input.previousTotal,
     repos: input.repos,
+    asOf: input.asOf,
   });
   const fingerprint = buildFingerprint({
     days: input.days,

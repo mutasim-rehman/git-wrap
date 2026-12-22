@@ -1,5 +1,6 @@
 import type { Achievement, LanguageShare, RepoSummary, SlideId, WrapData } from "@/lib/types";
 import type { IntelligenceReport } from "@/lib/intelligence/types";
+import { formatMatchedWindowLabel } from "@/lib/intelligence/yoy";
 import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { groupEcosystems, recognizableName } from "./ecosystems";
 import { buildPeakWeekStory } from "./peakWeek";
@@ -125,16 +126,8 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
         ? `A quiet ${input.year}.`
         : "A year of building.",
     support: joinedThisYear
-      ? `@${input.login} joined GitHub in ${input.year} — a partial-year story${
-          verifiedTotal != null
-            ? ` · ${verifiedTotal.toLocaleString("en-US")} verified contributions`
-            : ""
-        }.`
-      : `@${input.login} · ${input.year}${
-          verifiedTotal != null
-            ? ` · ${verifiedTotal.toLocaleString("en-US")} verified contributions`
-            : ""
-        }`,
+      ? `@${input.login} joined GitHub in ${input.year} — a partial-year beginning.`
+      : `@${input.login} · ${input.year}`,
     hero:
       verifiedTotal != null
         ? { value: verifiedTotal.toLocaleString("en-US"), unit: "contributions" }
@@ -171,31 +164,38 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
     const ratio = yoyRatio;
     const signed = signedPercent(yoy.percent);
     const ratioLabel = ratio != null && ratio >= 1.5 ? formatRatio(ratio) : null;
+    const window = intel.yoy.window;
+    const matched =
+      window != null
+        ? formatMatchedWindowLabel(
+            window.currentFrom,
+            window.currentTo,
+            input.year,
+            window.previousFrom,
+            window.previousTo,
+            intel.yoy.previousYear,
+          )
+        : null;
     chapters.push({
       id: "evolution",
       headline: ratioLabel ? `${ratioLabel} your previous self.` : "Compared with your previous self.",
       support: signed
-        ? `${signed} contributions versus the matched ${intel.yoy.previousYear} window (${yoy.previous.toLocaleString("en-US")} → ${yoy.current.toLocaleString("en-US")}).`
-        : `Contributions moved by ${yoy.delta} versus the matched ${intel.yoy.previousYear} window.`,
+        ? `${signed} on the same calendar dates (${yoy.previous.toLocaleString("en-US")} → ${yoy.current.toLocaleString("en-US")}).`
+        : `Contributions moved by ${yoy.delta} on the same calendar dates.`,
       hero: {
         value: ratioLabel ?? signed ?? String(yoy.delta),
-        unit: ratioLabel ? "year-over-year" : "vs matched prior window",
+        unit: ratioLabel ? "year-over-year" : "vs same dates last year",
       },
       surface: "ink-acid",
       headlineKey: "yoy-growth",
-      beats: [
-        intel.yoy.window
-          ? `Matched window ${shortDate(intel.yoy.window.currentFrom)}–${shortDate(intel.yoy.window.currentTo)}`
-          : "",
-        "Measured against your own prior year — not a global ranking.",
-      ].filter(Boolean),
+      beats: [matched ? matched : ""].filter(Boolean),
     });
   } else if (paceStrong && pace && claim("pace-shift")) {
     const signed = signedPercent(pace.percentLift);
     chapters.push({
       id: "evolution",
       headline: signed ? `${signed} weekly pace.` : "Your weekly pace shifted.",
-      support: `From ${pace.beforeMean}/week to ${pace.afterMean}/week starting ${shortDate(pace.date)} — against your own earlier weeks.`,
+      support: `From ${pace.beforeMean}/week to ${pace.afterMean}/week starting ${shortDate(pace.date)}.`,
       hero: { value: signed ?? String(pace.afterMean), unit: "weekly pace shift" },
       surface: "ink-acid",
       headlineKey: "pace-shift",
@@ -230,17 +230,17 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
     });
   }
 
-  // 04 Project universe
+  // 04 Project universe — repositories created / touched (not "projects shipped")
   const newCount = input.shipped.newRepos.length;
   if ((universe.length >= 3 || newCount >= 3) && claim("new-repos")) {
     const revived = universe.filter((item) => item.status === "revisited").length;
     chapters.push({
       id: "universe",
-      headline: newCount >= 3 ? `${newCount} new repositories.` : "Your project universe.",
+      headline: newCount >= 3 ? `${newCount} repositories created.` : "Your project universe.",
       support: revived
-        ? `${universe.length} projects in view — including ${revived} you returned to.`
-        : `${universe.length} projects with verified activity this year.`,
-      hero: newCount >= 3 ? { value: String(newCount), unit: "new repositories" } : undefined,
+        ? `${universe.length} repositories in orbit — ${revived} you returned to after quiet stretches.`
+        : `${universe.length} repositories with activity this year.`,
+      hero: newCount >= 3 ? { value: String(newCount), unit: "repositories created" } : undefined,
       surface: "bone",
       headlineKey: "new-repos",
       beats: universe.slice(0, 5).map((item) => `${item.name} · ${item.status}${item.language ? ` · ${item.language}` : ""}`),
@@ -251,12 +251,15 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
   if (openSource && openSource.externalCount >= 2 && claim("external-oss")) {
     const names = openSource.highlightNames.slice(0, 5);
     const pr = openSource.pullRequestStatus;
-    const prBits = [
-      pr?.submitted != null ? `${pr.submitted} submitted` : null,
-      pr?.merged != null ? `${pr.merged} merged` : null,
-      pr?.open != null ? `${pr.open} open` : null,
-      pr?.closed != null ? `${pr.closed} closed` : null,
-    ].filter(Boolean);
+    const showStates = pr?.complete === true;
+    const prBits = showStates
+      ? [
+          pr?.submitted != null ? `${pr.submitted} submitted` : null,
+          pr?.merged != null ? `${pr.merged} merged` : null,
+          pr?.open != null ? `${pr.open} open` : null,
+          pr?.closed != null ? `${pr.closed} closed` : null,
+        ].filter(Boolean)
+      : [pr?.submitted != null ? `${pr.submitted} pull requests authored` : null].filter(Boolean);
     chapters.push({
       id: "opensource",
       headline: "Beyond your own repos.",
@@ -268,8 +271,7 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
       headlineKey: "external-oss",
       beats: [
         ...openSource.ecosystems.slice(0, 3).map((eco) => `${eco.label}: ${eco.repos.slice(0, 3).map(recognizableName).join(", ")}`),
-        prBits.length ? `Pull requests — ${prBits.join(" · ")}` : "",
-        pr?.complete === false && pr.note ? pr.note : "",
+        prBits.length ? prBits.join(" · ") : "",
       ].filter(Boolean),
     });
   }
@@ -291,7 +293,7 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
     chapters.push({
       id: "achievements",
       headline: "Collectibles unlocked.",
-      support: `${input.achievements.length} emblems earned from verified activity.`,
+      support: `${input.achievements.length} cards earned this year.`,
       hero: { value: String(input.achievements.length), unit: "achievements" },
       surface: "ink-cobalt",
       headlineKey: "achievements",
@@ -299,8 +301,8 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
     });
   }
 
-  // 08 Interest / revisited (only when distinct)
-  if (interest && claim("language-shift")) {
+  // 08 Interest / revisited — only when the chapter earns a full screen
+  if (interest && interest.gained.length >= 3 && claim("language-shift")) {
     chapters.push({
       id: "interest",
       headline: interest.headline,
@@ -308,13 +310,14 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
       surface: "paper",
       headlineKey: "language-shift",
       beats: [
-        interest.gained.length ? `Gained: ${interest.gained.join(", ")}` : "",
-        interest.lost.length ? `Faded: ${interest.lost.join(", ")}` : "",
+        interest.gained.length ? `New repo languages: ${interest.gained.join(", ")}` : "",
+        interest.lost.length ? `Faded from launches: ${interest.lost.join(", ")}` : "",
         interest.revisited.length ? `Returned to: ${interest.revisited.slice(0, 4).join(", ")}` : "",
       ].filter(Boolean),
     });
   } else if (
-    interest?.revisited.length &&
+    interest &&
+    interest.revisited.length >= 3 &&
     !claimed.has("revivals") &&
     claim("revivals") &&
     !chapters.some((chapter) => chapter.id === "interest")
@@ -421,33 +424,23 @@ function buildInterest(input: PlanNarrativeInput, intel: IntelligenceReport): In
     .map((repo) => repo.name);
   const revisitedNames = [...new Set([...revisited, ...alsoRevisited])];
 
-  if (gained.length >= 2) {
+  // Repo language classifications on launches — not a proficiency score.
+  if (gained.length >= 3) {
     return {
       gained,
       lost,
       revisited: revisitedNames,
-      headline: `New languages entered the mix.`,
-      support: `${gained.join(", ")} showed up on repositories created this year.`,
+      headline: "New languages on the launches.",
+      support: `${gained.join(", ")} appeared as primary languages on repositories you created — a classification of those repos, not a proficiency ranking.`,
     };
   }
-  if (revisitedNames.length >= 2) {
+  if (revisitedNames.length >= 3) {
     return {
       gained,
       lost,
       revisited: revisitedNames,
       headline: "Projects you returned to.",
       support: `${revisitedNames.slice(0, 3).join(", ")} — and more — saw activity again after quiet stretches.`,
-    };
-  }
-  if (gained.length === 1 && revisitedNames.length >= 1) {
-    return {
-      gained,
-      lost,
-      revisited: revisitedNames,
-      headline: `${gained[0]} joined the toolkit.`,
-      support: revisitedNames.length
-        ? `Meanwhile you revisited ${revisitedNames[0]}.`
-        : "A new primary language appeared on this year’s launches.",
     };
   }
   return null;
@@ -474,7 +467,7 @@ function identityTraitWords(input: PlanNarrativeInput): string[] {
 
 function identityPlainEnglish(input: PlanNarrativeInput): string {
   const traits = identityTraitWords(input).slice(0, 3);
-  return `${input.archetype.tagline} The shape of this year leans on ${traits.join(", ")} — relative habits from your own activity, not a score against other developers.`;
+  return `${input.archetype.tagline} This year leans on ${traits.join(", ")}.`;
 }
 
 function buildPosterHighlights(input: {
