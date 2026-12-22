@@ -573,7 +573,7 @@ function quietYearCrest(spec: EmblemSpec): EmblemLayer[] {
   const { size, accent, bone, secondary } = spec;
   const cx = size / 2;
   const cy = size / 2;
-  const layers = sealChrome(spec, "EMERGING BUILDER", "#141310");
+  const layers = sealChrome(spec, "QUIET YEAR", "#141310");
 
   // Compass rose
   const tips = 8;

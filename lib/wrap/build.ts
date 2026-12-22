@@ -393,6 +393,7 @@ async function produceWrapInner(input: BuildWrapInput): Promise<WrapData> {
     year,
     login: profile.login,
     tenureLabel: draft.tenureLabel,
+    accountCreatedAt: profile.createdAt,
     emptyYear,
     contributions: draft.contributions,
     shipped: draft.shipped,

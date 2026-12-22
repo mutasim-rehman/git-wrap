@@ -109,7 +109,7 @@ function OpeningChapter({ data }: { data: WrapData }) {
         </div>
       }
     >
-      <p className="font-mono text-[11px] uppercase tracking-[0.28em] opacity-70">
+      <p className="max-w-full truncate font-mono text-[11px] uppercase tracking-[0.28em] opacity-70">
         {data.year} · @{data.profile.login}
       </p>
       <motion.h1

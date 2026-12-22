@@ -200,7 +200,7 @@ export function WrapExperience({
               >
                 GitWrap
               </Link>
-              <span className="hidden truncate font-mono text-[11px] uppercase tracking-[0.16em] opacity-40 sm:inline">
+              <span className="hidden min-w-0 max-w-[42vw] truncate font-mono text-[11px] uppercase tracking-[0.16em] opacity-40 sm:inline">
                 / {data.year} / @{data.profile.login}
               </span>
             </div>

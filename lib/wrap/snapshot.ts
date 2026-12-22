@@ -168,15 +168,14 @@ export function publicShareRepos(data: WrapData): {
   universe: { fullName: string; name: string; status: string }[];
   external: string[];
 } {
-  const allowPrivate = data.includesPrivate && data.dataMode === "oauth";
+  // Public share artwork / links never expose private repos — even for oauth wraps.
+  const shipped = [...data.shipped.newRepos, ...data.shipped.topRepos];
   const universe = data.narrative.universe
     .filter((item) => {
-      if (allowPrivate) return true;
-      // Universe items come from repo summaries; exclude anything marked private
-      // by matching against shipped lists when available.
-      const shipped = [...data.shipped.newRepos, ...data.shipped.topRepos];
+      if (item.private) return false;
       const match = shipped.find((repo) => repo.fullName === item.fullName);
-      return !match?.private;
+      if (match?.private) return false;
+      return true;
     })
     .map((item) => ({
       fullName: item.fullName,

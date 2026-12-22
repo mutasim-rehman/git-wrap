@@ -29,6 +29,7 @@ export function archetypeFromFingerprint(input: {
     value: String(axes[axis]),
   }));
 
+  // Near-zero years stay dignified Quiet Year — never invent pace/YoY narratives.
   if (input.total === 0 && input.newRepos === 0) {
     return {
       id: "quiet-year",
@@ -36,6 +37,15 @@ export function archetypeFromFingerprint(input: {
       tagline: "The calendar stayed still.",
       rationale: "No public contributions or new original repositories were found for this year.",
       signals: [{ label: "Public contributions", value: "0" }],
+    };
+  }
+  if (input.total > 0 && input.total <= 3) {
+    return {
+      id: "quiet-year",
+      title: "Quiet Year",
+      tagline: "A few careful marks on the calendar.",
+      rationale: `${input.total} verified public contribution${input.total === 1 ? "" : "s"} — still a year that counts, without inventing volume that was not there.`,
+      signals: [{ label: "Public contributions", value: String(input.total) }],
     };
   }
 

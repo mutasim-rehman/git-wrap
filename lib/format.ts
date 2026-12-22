@@ -42,3 +42,9 @@ export function formatReset(resetAt: string): string {
     minute: "2-digit",
   });
 }
+
+/** Truncate usernames / repo names for UI and share cards without overflow. */
+export function truncateLabel(value: string, max = 28): string {
+  if (value.length <= max) return value;
+  return `${value.slice(0, Math.max(1, max - 1))}…`;
+}

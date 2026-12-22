@@ -308,6 +308,7 @@ describe("WrapReportSnapshot", () => {
             status: "started",
             createdAt: "2026-01-01T00:00:00Z",
             pushedAt: "2026-01-02T00:00:00Z",
+            private: true,
           },
           {
             fullName: "octocat/public-app",
@@ -318,6 +319,7 @@ describe("WrapReportSnapshot", () => {
             status: "started",
             createdAt: "2026-01-01T00:00:00Z",
             pushedAt: "2026-01-02T00:00:00Z",
+            private: false,
           },
         ],
       },

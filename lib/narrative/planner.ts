@@ -28,6 +28,7 @@ function signedPercent(value: number | null | undefined): string | null {
 }
 
 function formatRatio(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "—";
   if (value >= 10) return `${Math.round(value)}×`;
   if (value >= 1) return `${value.toFixed(1).replace(/\.0$/, "")}×`;
   return `${value.toFixed(2)}×`;
@@ -37,6 +38,8 @@ export type PlanNarrativeInput = {
   year: number;
   login: string;
   tenureLabel: string;
+  /** ISO created_at — used to suppress fake YoY and write partial-year copy. */
+  accountCreatedAt?: string;
   emptyYear: boolean;
   contributions: WrapData["contributions"];
   shipped: WrapData["shipped"];
@@ -103,49 +106,80 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
   const universe = buildUniverse(input.repos, input.year, intel);
   const openSource = buildOpenSource(input);
   const interest = buildInterest(input, intel);
+  const joinedThisYear = Boolean(
+    input.accountCreatedAt?.startsWith(String(input.year)),
+  );
+  const quietish =
+    input.archetype.id === "quiet-year" ||
+    (verifiedTotal != null && verifiedTotal > 0 && verifiedTotal <= 3);
 
   const chapters: NarrativeChapter[] = [];
 
-  // 01 Opening — always
+  // 01 Opening — always (partial-year copy for mid-year joins)
   claim("opening");
   chapters.push({
     id: "opening",
-    headline: "A year of building.",
-    support: `@${input.login} · ${input.year}${verifiedTotal != null ? ` · ${verifiedTotal.toLocaleString("en-US")} verified contributions` : ""}`,
-    hero: verifiedTotal != null ? { value: verifiedTotal.toLocaleString("en-US"), unit: "contributions" } : undefined,
+    headline: joinedThisYear
+      ? `A ${input.year} beginning.`
+      : quietish
+        ? `A quiet ${input.year}.`
+        : "A year of building.",
+    support: joinedThisYear
+      ? `@${input.login} joined GitHub in ${input.year} — a partial-year story${
+          verifiedTotal != null
+            ? ` · ${verifiedTotal.toLocaleString("en-US")} verified contributions`
+            : ""
+        }.`
+      : `@${input.login} · ${input.year}${
+          verifiedTotal != null
+            ? ` · ${verifiedTotal.toLocaleString("en-US")} verified contributions`
+            : ""
+        }`,
+    hero:
+      verifiedTotal != null
+        ? { value: verifiedTotal.toLocaleString("en-US"), unit: "contributions" }
+        : undefined,
     surface: "acid",
     headlineKey: "opening",
     beats: [input.archetype.title, input.tenureLabel].filter(Boolean),
   });
 
-  // 02 Evolution — YoY preferred; pace-shift only if YoY is weak and pace unused elsewhere
+  // 02 Evolution — YoY preferred; never invent a multiplier when prior=0 or account is new
   const yoy = intel.yoy.deltas.find((item) => item.metric === "Contributions");
+  const yoyRatio =
+    yoy && yoy.previous > 0 ? yoy.current / yoy.previous : null;
   const yoyStrong =
+    !joinedThisYear &&
     intel.yoy.available &&
     intel.yoy.comparison === "aligned-window" &&
-    yoy &&
+    yoy != null &&
+    yoy.previous > 0 &&
+    yoy.percent != null &&
+    Number.isFinite(yoyRatio) &&
     Math.abs(yoy.delta) >= 10 &&
-    (yoy.percent == null || Math.abs(yoy.percent) >= 25);
+    Math.abs(yoy.percent) >= 25;
   const pace = intel.evolution.changePoint;
   const paceStrong =
+    !quietish &&
     pace &&
     pace.percentLift != null &&
+    Number.isFinite(pace.percentLift) &&
     Math.abs(pace.percentLift) >= 80 &&
     pace.permutationP <= 0.05;
 
   if (yoyStrong && yoy && claim("yoy-growth")) {
-    const ratio =
-      yoy.previous > 0 ? yoy.current / yoy.previous : null;
+    const ratio = yoyRatio;
     const signed = signedPercent(yoy.percent);
+    const ratioLabel = ratio != null && ratio >= 1.5 ? formatRatio(ratio) : null;
     chapters.push({
       id: "evolution",
-      headline: ratio && ratio >= 1.5 ? `${formatRatio(ratio)} your previous self.` : "Compared with your previous self.",
+      headline: ratioLabel ? `${ratioLabel} your previous self.` : "Compared with your previous self.",
       support: signed
         ? `${signed} contributions versus the matched ${intel.yoy.previousYear} window (${yoy.previous.toLocaleString("en-US")} → ${yoy.current.toLocaleString("en-US")}).`
         : `Contributions moved by ${yoy.delta} versus the matched ${intel.yoy.previousYear} window.`,
       hero: {
-        value: ratio && ratio >= 1.5 ? formatRatio(ratio) : (signed ?? String(yoy.delta)),
-        unit: ratio && ratio >= 1.5 ? "year-over-year" : "vs matched prior window",
+        value: ratioLabel ?? signed ?? String(yoy.delta),
+        unit: ratioLabel ? "year-over-year" : "vs matched prior window",
       },
       surface: "ink-acid",
       headlineKey: "yoy-growth",
@@ -350,6 +384,7 @@ function buildUniverse(
       status,
       createdAt: repo.createdAt,
       pushedAt: repo.pushedAt,
+      private: repo.private,
     });
   }
 
@@ -358,7 +393,7 @@ function buildUniverse(
       const rank = { started: 0, revisited: 1, maintained: 2, explored: 3 };
       return rank[a.status] - rank[b.status] || b.stars - a.stars || a.name.localeCompare(b.name);
     })
-    .slice(0, 24);
+    .slice(0, 120);
 }
 
 function buildOpenSource(input: PlanNarrativeInput): NarrativePlan["openSource"] {

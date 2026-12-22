@@ -1,10 +1,10 @@
 "use client";
 
-import { formatNumber } from "@/lib/format";
+import { formatNumber, truncateLabel } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
 import { wrapContributionTotal } from "@/lib/wrap/totals";
-import { buildWrapReportSnapshot } from "@/lib/wrap/snapshot";
+import { buildWrapReportSnapshot, publicShareRepos } from "@/lib/wrap/snapshot";
 import { archetypeVisual, ACID, BONE, INK, VERMILION } from "@/lib/visual/archetypeTheme";
 import { buildDeveloperEmblem, type EmblemLayer } from "@/lib/visual/developerEmblem";
 import { achievementEmblem } from "@/lib/visual/achievementEmblems";
@@ -236,19 +236,39 @@ export function ShareCard({
   const total = snapshot.verifiedContributionTotal;
   const visual = archetypeVisual(data.archetype.id);
   const { width, height } = SHARE_SIZES[format];
+  const safeShare = publicShareRepos(data);
+  const safeData: WrapData = {
+    ...data,
+    narrative: {
+      ...data.narrative,
+      universe: data.narrative.universe.filter((item) =>
+        safeShare.universe.some((u) => u.fullName === item.fullName),
+      ),
+      openSource: data.narrative.openSource
+        ? {
+            ...data.narrative.openSource,
+            highlightNames: data.narrative.openSource.highlightNames.filter((name) =>
+              safeShare.external.includes(name),
+            ),
+          }
+        : null,
+    },
+  };
 
   if (artifact === "identity") {
-    return <IdentityCard data={data} format={format} total={total} visual={visual} />;
+    return <IdentityCard data={safeData} format={format} total={total} visual={visual} />;
   }
   if (artifact === "discovery") {
-    return <DiscoveryCard data={data} format={format} total={total} />;
+    return <DiscoveryCard data={safeData} format={format} total={total} />;
   }
   if (artifact === "achievement") {
     const ach =
-      data.achievements.find((a) => a.id === achievementId) ?? data.achievements[0] ?? null;
-    return <AchievementCard data={data} format={format} achievement={ach} visual={visual} />;
+      safeData.achievements.find((a) => a.id === achievementId) ?? safeData.achievements[0] ?? null;
+    return <AchievementCard data={safeData} format={format} achievement={ach} visual={visual} />;
   }
-  return <YearCard data={data} format={format} total={total} visual={visual} width={width} height={height} />;
+  return (
+    <YearCard data={safeData} format={format} total={total} visual={visual} width={width} height={height} />
+  );
 }
 
 function shellStyle(
@@ -305,7 +325,9 @@ function YearCard({
       <div style={shellStyle(width, height, visual.accent, INK, BONE, pad, 8)}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={{ fontSize: 28, fontWeight: 800 }}>GitWrap {data.year}</span>
-          <span style={{ fontFamily: MONO, fontSize: 16, color: visual.accent }}>@{data.profile.login}</span>
+          <span style={{ fontFamily: MONO, fontSize: 16, color: visual.accent }}>
+            @{truncateLabel(data.profile.login, 22)}
+          </span>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 200px", gap: 28, flex: 1, minHeight: 0 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
@@ -340,7 +362,7 @@ function YearCard({
         <EmblemSvg layers={layers} size={glyph * (story ? 0.85 : 0.72)} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.65 }}>
-            @{data.profile.login}
+            @{truncateLabel(data.profile.login, 26)}
           </div>
           <div style={{ fontSize: story ? 42 : 34, fontWeight: 800, letterSpacing: "-0.04em" }}>
             {data.archetype.title}
@@ -378,7 +400,7 @@ function YearCard({
         ))}
         {projects.slice(0, 3).map((p) => (
           <span key={p} style={{ border: "1px solid rgba(243,238,228,0.25)", padding: "6px 10px", fontFamily: MONO, fontSize: 14 }}>
-            {p.includes("/") ? p.split("/").pop() : p}
+            {truncateLabel(p.includes("/") ? (p.split("/").pop() ?? p) : p, 22)}
           </span>
         ))}
       </div>
@@ -415,7 +437,7 @@ function IdentityCard({
           <EmblemSvg layers={layers} size={glyph} />
           <div>
             <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.6 }}>
-              Collectible crest · @{data.profile.login}
+              Collectible crest · @{truncateLabel(data.profile.login, 24)}
             </div>
             <div style={{ fontSize: 56, fontWeight: 800, letterSpacing: "-0.05em", marginTop: 8 }}>
               {data.archetype.title}
@@ -463,7 +485,7 @@ function IdentityCard({
         ))}
       </div>
       <div style={{ fontFamily: MONO, fontSize: 13, opacity: 0.5 }}>
-        @{data.profile.login}
+        @{truncateLabel(data.profile.login, 28)}
         {total != null ? ` · ${formatNumber(total)} verified` : ""}
       </div>
     </div>
@@ -564,7 +586,7 @@ function DiscoveryCard({
               textTransform: "uppercase",
             }}
           >
-            @{data.profile.login}
+            @{truncateLabel(data.profile.login, 28)}
           </div>
         </div>
         <div
@@ -642,7 +664,7 @@ function DiscoveryCard({
           opacity: 0.7,
         }}
       >
-        <span>GitWrap · @{data.profile.login}</span>
+        <span>GitWrap · @{truncateLabel(data.profile.login, 24)}</span>
         <span>{data.year}</span>
       </div>
       <div>
@@ -718,7 +740,7 @@ function AchievementCard({
     return (
       <div style={shellStyle(width, height, visual.accent, INK, BONE, pad)}>
         <div style={{ fontSize: 32, fontWeight: 800 }}>No collectibles yet</div>
-        <div style={{ fontFamily: SERIF, fontStyle: "italic" }}>@{data.profile.login} · {data.year}</div>
+        <div style={{ fontFamily: SERIF, fontStyle: "italic" }}>@{truncateLabel(data.profile.login, 28)} · {data.year}</div>
       </div>
     );
   }
@@ -746,7 +768,7 @@ function AchievementCard({
       ) : (
         <>
           <div style={{ fontFamily: MONO, fontSize: story ? 18 : 14, letterSpacing: "0.2em", textTransform: "uppercase", color: "#e8c547" }}>
-            GitWrap collectible · @{data.profile.login}
+            GitWrap collectible · @{truncateLabel(data.profile.login, 28)}
           </div>
           <AchievementPatchSvg id={achievement.id} size={size} />
           <div style={{ fontSize: story ? 56 : 40, fontWeight: 800 }}>{achievement.title}</div>

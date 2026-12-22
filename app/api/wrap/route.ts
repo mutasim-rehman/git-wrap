@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { oauthConfigured, serverGitHubToken } from "@/lib/auth/config";
 import { readSessionValue, SESSION_COOKIE } from "@/lib/auth/session";
 import { SECURITY_HEADERS } from "@/lib/securityHeaders";
+import { wrapFromFixtureUsername } from "@/lib/testing/fixtureApi";
 import { isValidUsername, normalizeUsername, parseYear } from "@/lib/validate";
 import { buildWrap, wrapErrorFromUnknown } from "@/lib/wrap/build";
 
@@ -24,6 +25,28 @@ export async function GET(request: NextRequest) {
         message: "Enter a valid GitHub username.",
       },
       { status: 400 },
+    );
+  }
+
+  const fixture = wrapFromFixtureUsername(username);
+  if (fixture) {
+    return Response.json(
+      {
+        ...fixture,
+        year,
+        diagnostics: {
+          durationMs: 0,
+          apiCalls: 0,
+          searchCalls: 0,
+          cache: "miss",
+        },
+      },
+      {
+        headers: responseHeaders({
+          "Cache-Control": "no-store",
+          "Server-Timing": "wrap;dur=0",
+        }),
+      },
     );
   }
 

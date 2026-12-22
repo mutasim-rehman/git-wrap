@@ -66,6 +66,8 @@ export type ProjectUniverseItem = {
   status: "started" | "maintained" | "revisited" | "explored";
   createdAt: string;
   pushedAt: string | null;
+  /** When true, excluded from public share artwork / share links. */
+  private?: boolean;
 };
 
 export type OpenSourceStory = {

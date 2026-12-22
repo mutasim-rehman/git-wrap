@@ -4,6 +4,67 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Phase 3 — Edge-case stress testing, discovery depth, a11y/motion, visual verification (2026-12-22)
+
+### Why
+
+Phase 2 locked the collectible visual language. Phase 3 proves it survives diverse profiles, synthetic extremes, reduced motion, keyboard/touch, and share safety — and fixes every glitch the harness finds.
+
+### Edge-case matrix (Vitest `lib/testing/edgeCases.test.ts` + Playwright fixtures)
+
+| # | Case | Fixture / live | Result |
+| --- | --- | --- | --- |
+| 1 | New mid-2026 user | `fixtureNewMidYearUser` / `fixture-new` | Partial-year opening; **no YoY chapter**; no `∞`/`0×` |
+| 2a | Zero contributions | `fixtureZeroContributions` / `fixture-zero` | Quiet Year; slides `opening → empty → finale` |
+| 2b | Near-zero (3) | `fixtureNearZeroContributions` / `fixture-quiet` | Quiet Year dignified; finite totals; no broken charts |
+| 3 | 150 repos | `fixtureHighVolume150Repos` | Pack <250ms, ≥6px gap; explorer paginates (20/page) |
+| 4 | Single-repo maintainer | `fixtureSingleRepoMaintainer` + live `@torvalds` | Steady Craft crest; non-empty slides; no empty OSS |
+| 5 | Zero external PRs | `fixtureZeroExternalPrs` / `fixture-solo` | OSS chapter **omitted** from story |
+| 6 | Extreme long names | `fixtureLongNames` / `fixture-long` | Truncation + `scrollWidth ≤ innerWidth` on Story/Analytics/exports |
+| 7 | Missing profile | `fixtureMissingProfile` | null name/bio/location/company + fallback avatar OK |
+| 8 | `prefers-reduced-motion` | Playwright `reducedMotion: 'reduce'` | No stuck opacity-0; Arrow/Space/sound clean |
+| 9 | Private share safety | `fixturePrivateShareSafety` | `publicShareRepos` strips private; ShareCard reads safe universe; snapshot totals match |
+
+### Fixes landed in Phase 3
+
+- YoY requires prior>0 + finite percent; mid-year joins get partial-year copy and never invent multipliers
+- Quiet Year covers totals 1–3 (not only zero); crest rim engraving `QUIET YEAR`
+- Universe items carry `private`; public shares always strip them; Share Studio filters through `publicShareRepos`
+- Universe explorer list up to 120 with pagination; `truncateLabel` across Analytics/Share/header
+- Opt-in `GITWRAP_ALLOW_FIXTURES=1` + `fixture-*` API usernames for Playwright mocks
+
+### Checks
+
+- `eslint`, `tsc --noEmit`, `npm test` — **77** tests, `npm run build` + `GITWRAP_ALLOW_FIXTURES=1 npm start`
+- Playwright: 0 console errors, 0 mobile/desktop horizontal overflow on fixtures + live `@torvalds`
+
+### Artifacts
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/p2-02-desktop-universe-packed.png` |
+| `/opt/cursor/artifacts/p2-03-desktop-oss-starburst.png` |
+| `/opt/cursor/artifacts/p2-04-desktop-identity-curved-patch.png` |
+| `/opt/cursor/artifacts/p2-05-desktop-share-studio.png` |
+| `/opt/cursor/artifacts/p2-06-desktop-analytics-dashboard.png` |
+| `/opt/cursor/artifacts/p2-08-mobile-identity-curved-patch.png` |
+| `/opt/cursor/artifacts/p2-09-mobile-share-studio.png` |
+| `/opt/cursor/artifacts/p2-10-export-year-square.png` |
+| `/opt/cursor/artifacts/p2-11-export-identity-story.png` |
+| `/opt/cursor/artifacts/p2-12-export-discovery-landscape.png` |
+| `/opt/cursor/artifacts/p3-01-desktop-edge-long-names.png` |
+| `/opt/cursor/artifacts/p3-02-mobile-edge-quiet-year.png` |
+| `/opt/cursor/artifacts/p3-03-desktop-torvalds-or-sindresorhus.png` |
+| `/opt/cursor/artifacts/p3-04-export-long-names-square.png` |
+
+### Known limitations
+
+- Fixture API is opt-in via env (never on by default in production hosts)
+- Live Quiet Year profiles are rare — Playwright uses `fixture-quiet` for that visual
+- PR #1 left open / unmerged per request
+
+---
+
 ## Phase 2 — Visual flaw fixes, Multi-Artifact Share Studio, Analytics dashboard (2026-12-22)
 
 ### Why

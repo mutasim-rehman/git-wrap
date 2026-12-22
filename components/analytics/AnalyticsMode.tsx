@@ -5,7 +5,7 @@ import type { WrapData } from "@/lib/types";
 import { FINGERPRINT_AXES, FINGERPRINT_GUIDE } from "@/lib/intelligence/fingerprint";
 import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { buildWrapReportSnapshot } from "@/lib/wrap/snapshot";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, truncateLabel } from "@/lib/format";
 import { universeStatusLabel } from "@/lib/visual/circlePack";
 import { ContributionLandscape } from "@/components/viz/ContributionLandscape";
 import { ProjectTimeline } from "@/components/viz/ProjectTimeline";
@@ -14,6 +14,8 @@ import { CollabNetwork } from "@/components/viz/CollabNetwork";
 type Provenance = "OBSERVED" | "DERIVED" | "INTERPRETATION";
 type LifecycleFilter = "all" | "started" | "maintained" | "revisited" | "explored";
 type SortKey = "recent" | "stars" | "age";
+
+const REPO_PAGE_SIZE = 20;
 
 export function AnalyticsMode({
   data,
@@ -37,7 +39,7 @@ export function AnalyticsMode({
               Developer intelligence dashboard
             </p>
             <h1 className="font-display text-lg font-bold sm:text-xl">
-              @{data.profile.login} · {data.year}
+              @{truncateLabel(data.profile.login, 32)} · {data.year}
             </h1>
           </div>
           <button
@@ -289,6 +291,7 @@ function RepoExplorer({ data }: { data: WrapData }) {
   const [filter, setFilter] = useState<LifecycleFilter>("all");
   const [sort, setSort] = useState<SortKey>("recent");
   const [selected, setSelected] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const rows = useMemo(() => {
     let list = [...data.narrative.universe];
@@ -301,6 +304,9 @@ function RepoExplorer({ data }: { data: WrapData }) {
     return list;
   }, [data.narrative.universe, filter, sort]);
 
+  const pageCount = Math.max(1, Math.ceil(rows.length / REPO_PAGE_SIZE));
+  const pageSafe = Math.min(page, pageCount - 1);
+  const pageRows = rows.slice(pageSafe * REPO_PAGE_SIZE, pageSafe * REPO_PAGE_SIZE + REPO_PAGE_SIZE);
   const active = rows.find((r) => r.fullName === selected) ?? null;
 
   return (
@@ -321,7 +327,10 @@ function RepoExplorer({ data }: { data: WrapData }) {
           <button
             key={id}
             type="button"
-            onClick={() => setFilter(id)}
+            onClick={() => {
+              setFilter(id);
+              setPage(0);
+            }}
             className={`border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] ${
               filter === id ? "border-acid bg-acid/15 text-acid" : "border-bone/25"
             }`}
@@ -341,7 +350,10 @@ function RepoExplorer({ data }: { data: WrapData }) {
           <button
             key={id}
             type="button"
-            onClick={() => setSort(id)}
+            onClick={() => {
+              setSort(id);
+              setPage(0);
+            }}
             className={`border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] ${
               sort === id ? "border-bone/50 bg-bone/10" : "border-bone/15 text-bone/60"
             }`}
@@ -351,38 +363,65 @@ function RepoExplorer({ data }: { data: WrapData }) {
         ))}
       </div>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <ul className="max-h-[420px] space-y-1 overflow-y-auto border border-bone/15 p-2">
-          {rows.length === 0 ? (
-            <li className="p-3 font-mono text-sm text-bone/55">No repositories in this filter.</li>
-          ) : (
-            rows.map((repo) => (
-              <li key={repo.fullName}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(selected === repo.fullName ? null : repo.fullName)}
-                  className={`flex w-full items-start justify-between gap-2 px-3 py-2 text-left ${
-                    selected === repo.fullName ? "bg-acid/10 text-acid" : "hover:bg-bone/5"
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-display text-sm font-semibold">
-                      {repo.name}
+        <div>
+          <ul className="max-h-[420px] space-y-1 overflow-y-auto border border-bone/15 p-2">
+            {pageRows.length === 0 ? (
+              <li className="p-3 font-mono text-sm text-bone/55">No repositories in this filter.</li>
+            ) : (
+              pageRows.map((repo) => (
+                <li key={repo.fullName}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(selected === repo.fullName ? null : repo.fullName)}
+                    className={`flex w-full items-start justify-between gap-2 px-3 py-2 text-left ${
+                      selected === repo.fullName ? "bg-acid/10 text-acid" : "hover:bg-bone/5"
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-display text-sm font-semibold">
+                        {truncateLabel(repo.name, 40)}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-bone/50">
+                        {universeStatusLabel(repo.status)}
+                        {repo.language ? ` · ${repo.language}` : ""}
+                      </span>
                     </span>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-bone/50">
-                      {universeStatusLabel(repo.status)}
-                      {repo.language ? ` · ${repo.language}` : ""}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] text-bone/55">★ {repo.stars}</span>
-                </button>
-              </li>
-            ))
-          )}
-        </ul>
+                    <span className="shrink-0 font-mono text-[11px] text-bone/55">★ {repo.stars}</span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+          {rows.length > REPO_PAGE_SIZE ? (
+            <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-bone/60">
+              <button
+                type="button"
+                disabled={pageSafe <= 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="border border-bone/25 px-2 py-1 disabled:opacity-30"
+              >
+                Prev
+              </button>
+              <span>
+                {pageSafe + 1} / {pageCount} · {rows.length} repos
+              </span>
+              <button
+                type="button"
+                disabled={pageSafe >= pageCount - 1}
+                onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
+                className="border border-bone/25 px-2 py-1 disabled:opacity-30"
+              >
+                Next
+              </button>
+            </div>
+          ) : null}
+        </div>
         <div className="border border-bone/15 p-4">
           {active ? (
             <>
-              <p className="font-display text-xl font-bold">{active.fullName}</p>
+              <p className="break-all font-display text-xl font-bold">
+                {truncateLabel(active.fullName, 48)}
+              </p>
               <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-bone/55">
                 {universeStatusLabel(active.status)}
                 {active.language ? ` · ${active.language}` : ""}
