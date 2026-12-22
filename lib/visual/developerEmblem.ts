@@ -5,7 +5,18 @@ import { hashSeed, mulberry32 } from "./fingerprintArt";
 export type EmblemSpec = {
   size: number;
   seed: string;
+  archetypeId: string;
   axes: Record<FingerprintAxis, number>;
+  /** Personalization drivers from the live wrap. */
+  personalization?: {
+    newRepos?: number;
+    languages?: number;
+    activeWeeks?: number;
+    peakIntensity?: number;
+    externalOrgs?: number;
+    mergedPrs?: number;
+    languageShares?: { name: string; share: number; color: string | null }[];
+  };
   ink: string;
   bone: string;
   accent: string;
@@ -13,104 +24,404 @@ export type EmblemSpec = {
 };
 
 export type EmblemLayer =
-  | { kind: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }
-  | { kind: "path"; d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number; fillRule?: "evenodd" }
-  | { kind: "ring"; cx: number; cy: number; r: number; stroke: string; strokeWidth: number; opacity?: number; dash?: string };
+  | {
+      kind: "circle";
+      cx: number;
+      cy: number;
+      r: number;
+      fill?: string;
+      stroke?: string;
+      strokeWidth?: number;
+      opacity?: number;
+    }
+  | {
+      kind: "path";
+      d: string;
+      fill?: string;
+      stroke?: string;
+      strokeWidth?: number;
+      opacity?: number;
+      fillRule?: "evenodd";
+      strokeLinecap?: "round" | "square" | "butt";
+      strokeLinejoin?: "round" | "miter" | "bevel";
+    }
+  | {
+      kind: "ring";
+      cx: number;
+      cy: number;
+      r: number;
+      stroke: string;
+      strokeWidth: number;
+      opacity?: number;
+      dash?: string;
+    }
+  | {
+      kind: "text";
+      x: number;
+      y: number;
+      text: string;
+      fill: string;
+      fontSize: number;
+      fontFamily?: string;
+      anchor?: "start" | "middle" | "end";
+      opacity?: number;
+      letterSpacing?: number;
+    }
+  | {
+      kind: "poly";
+      points: string;
+      fill?: string;
+      stroke?: string;
+      strokeWidth?: number;
+      opacity?: number;
+    };
 
 /**
- * Sculptural generative emblem — overlapping orbital / spirograph rings
- * seeded by the developer's fingerprint axes. Not a radar chart.
+ * Heraldic / embroidered collectible crest — each archetype has a
+ * fundamentally different geometric architecture (not shape variations
+ * of one drawing). Personalized by the developer's live metrics.
  */
 export function buildDeveloperEmblem(spec: EmblemSpec): EmblemLayer[] {
-  const { size, axes, ink, bone, accent, secondary } = spec;
-  const rand = mulberry32(
-    hashSeed(`${spec.seed}|emblem|${FINGERPRINT_AXES.map((a) => axes[a]).join(",")}`),
-  );
+  const id = normalizeArchetype(spec.archetypeId);
+  switch (id) {
+    case "serial-launcher":
+      return serialLauncherCrest(spec);
+    case "steady-craft":
+      return steadyCraftCrest(spec);
+    case "burst-sprinter":
+      return burstSprinterCrest(spec);
+    case "open-source-bridge":
+      return openSourceBridgeCrest(spec);
+    case "flagship-focuser":
+      return flagshipFocuserCrest(spec);
+    case "wide-palette":
+      return widePaletteCrest(spec);
+    case "quiet-year":
+      return quietYearCrest(spec);
+    default:
+      return measuredBuilderCrest(spec);
+  }
+}
+
+function normalizeArchetype(id: string): string {
+  if (id === "revisit-builder") return "flagship-focuser";
+  if (id === "periodic-builder") return "steady-craft";
+  if (id === "late-surge") return "burst-sprinter";
+  if (id === "measured-builder") return "measured-builder";
+  return id;
+}
+
+function sealChrome(
+  spec: EmblemSpec,
+  title: string,
+  fill: string = spec.ink,
+): EmblemLayer[] {
+  const { size, bone, accent } = spec;
   const cx = size / 2;
   const cy = size / 2;
-  const layers: EmblemLayer[] = [];
+  const outer = size * 0.48;
+  const layers: EmblemLayer[] = [
+    { kind: "circle", cx, cy, r: outer, fill },
+    // Stitched patch rim
+    {
+      kind: "ring",
+      cx,
+      cy,
+      r: outer - size * 0.018,
+      stroke: bone,
+      strokeWidth: size * 0.012,
+      opacity: 0.92,
+    },
+    {
+      kind: "ring",
+      cx,
+      cy,
+      r: outer - size * 0.038,
+      stroke: accent,
+      strokeWidth: size * 0.006,
+      opacity: 0.55,
+      dash: `${size * 0.018} ${size * 0.014}`,
+    },
+    {
+      kind: "ring",
+      cx,
+      cy,
+      r: outer - size * 0.055,
+      stroke: bone,
+      strokeWidth: 1.2,
+      opacity: 0.35,
+    },
+  ];
+
+  // Engraved micro-typography along the rim (flat chord labels)
+  const micro = `GITWRAP · ${title}`.toUpperCase();
+  layers.push({
+    kind: "text",
+    x: cx,
+    y: cy + outer - size * 0.085,
+    text: micro.slice(0, 28),
+    fill: bone,
+    fontSize: Math.max(7, size * 0.032),
+    fontFamily: "ui-monospace, monospace",
+    anchor: "middle",
+    opacity: 0.7,
+    letterSpacing: 1.4,
+  });
+
+  return layers;
+}
+
+/** Isometric impossible-cube / modular architectural monolith. */
+function serialLauncherCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, secondary, bone, personalization } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "SERIAL LAUNCHER");
+  const launches = Math.max(3, Math.min(12, personalization?.newRepos ?? 6));
+  const langs = Math.max(1, Math.min(6, personalization?.languages ?? 3));
+  const unit = size * 0.055;
+
+  // Isometric cube stack — launch grid facets
+  for (let i = 0; i < launches; i += 1) {
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    const ox = cx + (col - 1) * unit * 2.2 + row * unit * 0.4;
+    const oy = cy - size * 0.06 + row * unit * 1.6 - col * unit * 0.35;
+    const top = isoFace(ox, oy, unit, "top");
+    const left = isoFace(ox, oy, unit, "left");
+    const right = isoFace(ox, oy, unit, "right");
+    layers.push({ kind: "poly", points: top, fill: accent, opacity: 0.95 });
+    layers.push({
+      kind: "poly",
+      points: left,
+      fill: i % 2 === 0 ? secondary : "#1a1915",
+      opacity: 0.9,
+    });
+    layers.push({
+      kind: "poly",
+      points: right,
+      fill: bone,
+      opacity: 0.55 + (langs / 12) * (i % langs === 0 ? 0.35 : 0.1),
+    });
+  }
+
+  // Impossible edge accent
+  layers.push({
+    kind: "path",
+    d: `M${cx - unit * 3.2},${cy + unit} L${cx},${cy - unit * 2.4} L${cx + unit * 3.2},${cy + unit}`,
+    fill: "none",
+    stroke: accent,
+    strokeWidth: 2.2,
+    opacity: 0.85,
+    strokeLinecap: "square",
+  });
+
+  return layers;
+}
+
+function isoFace(
+  ox: number,
+  oy: number,
+  u: number,
+  face: "top" | "left" | "right",
+): string {
+  if (face === "top") {
+    return `${ox},${oy - u} ${ox + u * 1.6},${oy - u * 0.35} ${ox},${oy + u * 0.3} ${ox - u * 1.6},${oy - u * 0.35}`;
+  }
+  if (face === "left") {
+    return `${ox - u * 1.6},${oy - u * 0.35} ${ox},${oy + u * 0.3} ${ox},${oy + u * 1.7} ${ox - u * 1.6},${oy + u * 1.05}`;
+  }
+  return `${ox + u * 1.6},${oy - u * 0.35} ${ox},${oy + u * 0.3} ${ox},${oy + u * 1.7} ${ox + u * 1.6},${oy + u * 1.05}`;
+}
+
+/** Precision watchmaker / carved woodblock topographic strata. */
+function steadyCraftCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, bone, secondary, axes, personalization } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "STEADY CRAFT", "#14120f");
+  const steadiness = (axes.cadence / 100) * 0.7 + 0.3;
+  const weeks = Math.max(4, Math.min(10, personalization?.activeWeeks ?? 7));
+  const rand = mulberry32(hashSeed(`${spec.seed}|steady`));
+
+  for (let i = weeks; i >= 1; i -= 1) {
+    const r = size * (0.08 + i * 0.032 * steadiness);
+    const wobble = 0.04 + rand() * 0.05;
+    layers.push({
+      kind: "path",
+      d: topoRing(cx, cy, r, 48, wobble, i * 0.4),
+      fill: "none",
+      stroke: i % 2 === 0 ? accent : bone,
+      strokeWidth: i === 1 ? 2.4 : 1.3,
+      opacity: 0.35 + (1 - i / weeks) * 0.55,
+    });
+  }
+
+  // Watchmaker tick marks
+  for (let i = 0; i < 12; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / 12;
+    const r0 = size * 0.34;
+    const r1 = size * (i % 3 === 0 ? 0.39 : 0.37);
+    layers.push({
+      kind: "path",
+      d: `M${cx + Math.cos(a) * r0},${cy + Math.sin(a) * r0} L${cx + Math.cos(a) * r1},${cy + Math.sin(a) * r1}`,
+      fill: "none",
+      stroke: secondary,
+      strokeWidth: i % 3 === 0 ? 2.2 : 1.1,
+      opacity: 0.7,
+    });
+  }
 
   layers.push({
     kind: "circle",
     cx,
     cy,
-    r: size * 0.48,
-    fill: ink,
+    r: size * 0.04,
+    fill: accent,
+  });
+  layers.push({
+    kind: "path",
+    d: `M${cx},${cy} L${cx + size * 0.12},${cy - size * 0.02}`,
+    fill: "none",
+    stroke: bone,
+    strokeWidth: 2,
+  });
+  layers.push({
+    kind: "path",
+    d: `M${cx},${cy} L${cx - size * 0.02},${cy - size * 0.16}`,
+    fill: "none",
+    stroke: accent,
+    strokeWidth: 1.6,
   });
 
-  const cadence = axes.cadence / 100;
-  const intensity = axes.intensity / 100;
-  const breadth = axes.breadth / 100;
-  const collab = axes.collaboration / 100;
-  const longevity = axes.longevity / 100;
-  const exploration = axes.exploration / 100;
-  const focus = axes.focus / 100;
-  const momentum = axes.momentum / 100;
+  return layers;
+}
 
-  // Outer orbital rings — count and eccentricity from breadth + collaboration
-  const ringCount = 3 + Math.floor(breadth * 4) + Math.floor(collab * 2);
-  for (let i = 0; i < ringCount; i += 1) {
-    const base = size * (0.16 + i * 0.055 + cadence * 0.04);
-    const rx = base * (1 + exploration * 0.25 + rand() * 0.08);
-    const ry = base * (1 - focus * 0.2 + rand() * 0.06);
-    const rot = (i / ringCount) * Math.PI + momentum * 0.8 + rand() * 0.3;
+function topoRing(
+  cx: number,
+  cy: number,
+  r: number,
+  steps: number,
+  wobble: number,
+  phase: number,
+): string {
+  let d = "";
+  for (let i = 0; i <= steps; i += 1) {
+    const t = (i / steps) * Math.PI * 2;
+    const rr = r * (1 + Math.sin(t * 3 + phase) * wobble + Math.cos(t * 5 - phase) * wobble * 0.5);
+    const x = cx + Math.cos(t) * rr;
+    const y = cy + Math.sin(t) * rr;
+    d += `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
+  }
+  return `${d}Z`;
+}
+
+/** Dynamic angular lightning-ridge / kinetic chevron crest. */
+function burstSprinterCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, secondary, bone, personalization } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "BURST SPRINTER", "#160e0c");
+  const intensity = Math.min(
+    1,
+    (personalization?.peakIntensity ?? spec.axes.intensity) / 100,
+  );
+  const waves = 3 + Math.floor(intensity * 4);
+
+  for (let w = 0; w < waves; w += 1) {
+    const inset = w * size * 0.035;
+    const amp = size * (0.08 + intensity * 0.1) * (1 - w * 0.12);
     layers.push({
       kind: "path",
-      d: ellipsePath(cx, cy, rx, ry, rot),
+      d: chevronBolt(cx, cy - size * 0.05 + inset * 0.3, size * 0.32 - inset, amp, 5 + w),
       fill: "none",
-      stroke: i % 2 === 0 ? accent : secondary,
-      strokeWidth: 1.2 + intensity * 1.8,
-      opacity: 0.35 + longevity * 0.35,
+      stroke: w === 0 ? accent : w % 2 === 0 ? secondary : bone,
+      strokeWidth: 3.5 - w * 0.45,
+      opacity: 0.95 - w * 0.12,
+      strokeLinejoin: "miter",
+      strokeLinecap: "square",
     });
   }
 
-  // Spirograph petals — hypocycloid-ish paths from intensity × exploration
-  const petals = 4 + Math.floor(intensity * 5) + Math.floor(exploration * 3);
-  const R = size * (0.28 + cadence * 0.06);
-  const r = R / (2.5 + focus * 2 + rand());
-  const d = r * (0.6 + intensity * 0.8);
+  // Angular ridge fill
   layers.push({
     kind: "path",
-    d: spiroPath(cx, cy, R, r, d, petals * 48),
-    fill: "none",
-    stroke: accent,
-    strokeWidth: 1.6 + momentum * 1.2,
-    opacity: 0.75,
+    d: `M${cx - size * 0.22},${cy + size * 0.18} L${cx},${cy - size * 0.22} L${cx + size * 0.22},${cy + size * 0.18} Z`,
+    fill: accent,
+    opacity: 0.18,
   });
 
-  // Secondary counter-orbit
-  layers.push({
-    kind: "path",
-    d: spiroPath(cx, cy, R * 0.72, r * 1.15, d * 0.85, petals * 36),
-    fill: "none",
-    stroke: secondary,
-    strokeWidth: 1.1,
-    opacity: 0.45 + collab * 0.3,
-  });
+  return layers;
+}
 
-  // Axis beads on the inner orbit
-  FINGERPRINT_AXES.forEach((axis, index) => {
-    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / FINGERPRINT_AXES.length;
-    const radius = size * (0.12 + (axes[axis] / 100) * 0.22);
+function chevronBolt(
+  cx: number,
+  cy: number,
+  width: number,
+  amp: number,
+  zigs: number,
+): string {
+  let d = `M${(cx - width).toFixed(2)},${(cy + amp).toFixed(2)}`;
+  for (let i = 0; i < zigs; i += 1) {
+    const t = (i + 1) / zigs;
+    const x = cx - width + t * width * 2;
+    const y = cy + (i % 2 === 0 ? -amp : amp) * (1 - t * 0.15);
+    d += ` L${x.toFixed(2)},${y.toFixed(2)}`;
+  }
+  return d;
+}
+
+/** Interlocking architectural truss / Celtic-modern geometric knot. */
+function openSourceBridgeCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, secondary, bone, personalization } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "OPEN SOURCE BRIDGE");
+  const strands = Math.max(
+    3,
+    Math.min(7, (personalization?.externalOrgs ?? 3) + (personalization?.mergedPrs ? 1 : 0)),
+  );
+
+  // Truss frame
+  const r = size * 0.28;
+  for (let i = 0; i < strands; i += 1) {
+    const a0 = -Math.PI / 2 + (i * Math.PI * 2) / strands;
+    const a1 = -Math.PI / 2 + ((i + 2) * Math.PI * 2) / strands;
+    const x0 = cx + Math.cos(a0) * r;
+    const y0 = cy + Math.sin(a0) * r;
+    const x1 = cx + Math.cos(a1) * r;
+    const y1 = cy + Math.sin(a1) * r;
+    layers.push({
+      kind: "path",
+      d: `M${x0},${y0} Q${cx},${cy} ${x1},${y1}`,
+      fill: "none",
+      stroke: i % 2 === 0 ? accent : secondary,
+      strokeWidth: 3.2,
+      opacity: 0.85,
+    });
+  }
+
+  // Knot crossings
+  for (let i = 0; i < strands; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / strands + Math.PI / strands;
     layers.push({
       kind: "circle",
-      cx: cx + Math.cos(angle) * radius,
-      cy: cy + Math.sin(angle) * radius,
-      r: 2.2 + (axes[axis] / 100) * 3.5,
-      fill: axis === "collaboration" || axis === "exploration" ? secondary : accent,
-      opacity: 0.55 + (axes[axis] / 100) * 0.45,
+      cx: cx + Math.cos(a) * r * 0.55,
+      cy: cy + Math.sin(a) * r * 0.55,
+      r: size * 0.028,
+      fill: bone,
+      stroke: accent,
+      strokeWidth: 1.5,
     });
-  });
+  }
 
-  // Core torus hint
   layers.push({
-    kind: "ring",
+    kind: "circle",
     cx,
     cy,
-    r: size * (0.06 + focus * 0.04),
-    stroke: bone,
-    strokeWidth: 2 + intensity * 2,
-    opacity: 0.85,
+    r: size * 0.06,
+    fill: secondary,
+    opacity: 0.9,
   });
   layers.push({
     kind: "circle",
@@ -118,41 +429,221 @@ export function buildDeveloperEmblem(spec: EmblemSpec): EmblemLayer[] {
     cy,
     r: size * 0.028,
     fill: accent,
-    opacity: 0.95,
   });
 
   return layers;
 }
 
-function ellipsePath(cx: number, cy: number, rx: number, ry: number, rot: number): string {
-  const steps = 64;
-  let d = "";
-  for (let i = 0; i <= steps; i += 1) {
-    const t = (i / steps) * Math.PI * 2;
-    const x0 = Math.cos(t) * rx;
-    const y0 = Math.sin(t) * ry;
-    const x = cx + x0 * Math.cos(rot) - y0 * Math.sin(rot);
-    const y = cy + x0 * Math.sin(rot) + y0 * Math.cos(rot);
-    d += `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
+/** Deep concentric geological core / monumental heraldic monolith. */
+function flagshipFocuserCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, secondary, bone, axes } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "FLAGSHIP FOCUSER", "#0a121c");
+  const depth = 4 + Math.floor((axes.focus / 100) * 4);
+
+  for (let i = depth; i >= 1; i -= 1) {
+    const r = size * (0.06 + i * 0.055);
+    layers.push({
+      kind: "circle",
+      cx,
+      cy: cy + (depth - i) * 1.2,
+      r,
+      fill: i % 2 === 0 ? secondary : "#122038",
+      opacity: 0.55 + (1 - i / depth) * 0.4,
+    });
+    layers.push({
+      kind: "ring",
+      cx,
+      cy: cy + (depth - i) * 1.2,
+      r: r * 0.92,
+      stroke: bone,
+      strokeWidth: 1,
+      opacity: 0.25,
+    });
   }
-  return `${d}Z`;
+
+  // Monolith seal
+  const mw = size * 0.12;
+  const mh = size * 0.28;
+  layers.push({
+    kind: "poly",
+    points: `${cx - mw},${cy + mh * 0.35} ${cx - mw * 0.7},${cy - mh} ${cx + mw * 0.7},${cy - mh} ${cx + mw},${cy + mh * 0.35}`,
+    fill: accent,
+    opacity: 0.95,
+  });
+  layers.push({
+    kind: "path",
+    d: `M${cx},${cy - mh * 0.85} L${cx},${cy + mh * 0.2}`,
+    fill: "none",
+    stroke: bone,
+    strokeWidth: 2,
+    opacity: 0.7,
+  });
+
+  return layers;
 }
 
-/** Simplified hypotrochoid (spirograph) path. */
-function spiroPath(
-  cx: number,
-  cy: number,
-  R: number,
-  r: number,
-  d: number,
-  samples: number,
-): string {
-  let path = "";
-  for (let i = 0; i <= samples; i += 1) {
-    const t = (i / samples) * Math.PI * 2 * Math.max(1, Math.round(R / Math.max(r, 1)));
-    const x = cx + (R - r) * Math.cos(t) + d * Math.cos(((R - r) / r) * t);
-    const y = cy + (R - r) * Math.sin(t) - d * Math.sin(((R - r) / r) * t);
-    path += `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
+/** Bauhaus chromatic prism / risograph mosaic from language shares. */
+function widePaletteCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, bone, personalization } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "WIDE PALETTE", "#12110f");
+  const shares = personalization?.languageShares?.slice(0, 6) ?? [
+    { name: "A", share: 0.35, color: accent },
+    { name: "B", share: 0.25, color: "#2457ff" },
+    { name: "C", share: 0.2, color: "#ff4a2a" },
+    { name: "D", share: 0.2, color: bone },
+  ];
+  const total = shares.reduce((s, x) => s + x.share, 0) || 1;
+  let angle = -Math.PI / 2;
+
+  shares.forEach((share, index) => {
+    const sweep = (share.share / total) * Math.PI * 2;
+    const r = size * (0.18 + (index % 3) * 0.04);
+    layers.push({
+      kind: "path",
+      d: wedge(cx, cy, r, angle, angle + sweep),
+      fill: share.color || paletteFallback(index),
+      opacity: 0.9,
+      stroke: bone,
+      strokeWidth: 1.5,
+    });
+    angle += sweep;
+  });
+
+  // Bauhaus bars
+  layers.push({
+    kind: "path",
+    d: `M${cx - size * 0.2},${cy + size * 0.22} h${size * 0.4}`,
+    fill: "none",
+    stroke: accent,
+    strokeWidth: 6,
+    opacity: 0.85,
+  });
+  layers.push({
+    kind: "circle",
+    cx: cx - size * 0.12,
+    cy: cy - size * 0.08,
+    r: size * 0.045,
+    fill: bone,
+  });
+  layers.push({
+    kind: "poly",
+    points: `${cx + size * 0.05},${cy - size * 0.16} ${cx + size * 0.18},${cy - size * 0.02} ${cx + size * 0.02},${cy - size * 0.02}`,
+    fill: "#ff4a2a",
+  });
+
+  return layers;
+}
+
+function wedge(cx: number, cy: number, r: number, a0: number, a1: number): string {
+  const x0 = cx + Math.cos(a0) * r;
+  const y0 = cy + Math.sin(a0) * r;
+  const x1 = cx + Math.cos(a1) * r;
+  const y1 = cy + Math.sin(a1) * r;
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  return `M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} Z`;
+}
+
+function paletteFallback(index: number): string {
+  return ["#d6ff3f", "#2457ff", "#ff4a2a", "#e8c547", "#f3eee4", "#9a9286"][index % 6]!;
+}
+
+/** Refined minimalist compass-star / delicate ink-seal. */
+function quietYearCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, bone, secondary } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "EMERGING BUILDER", "#141310");
+
+  // Compass rose
+  const tips = 8;
+  let star = "";
+  for (let i = 0; i < tips * 2; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI) / tips;
+    const r = i % 2 === 0 ? size * 0.3 : size * 0.12;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    star += `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
   }
-  return path;
+  layers.push({
+    kind: "path",
+    d: `${star}Z`,
+    fill: bone,
+    opacity: 0.15,
+    stroke: accent,
+    strokeWidth: 1.6,
+  });
+
+  layers.push({
+    kind: "path",
+    d: `M${cx},${cy - size * 0.32} L${cx},${cy + size * 0.32} M${cx - size * 0.32},${cy} L${cx + size * 0.32},${cy}`,
+    fill: "none",
+    stroke: secondary,
+    strokeWidth: 1.2,
+    opacity: 0.7,
+  });
+  layers.push({
+    kind: "circle",
+    cx,
+    cy,
+    r: size * 0.035,
+    fill: accent,
+  });
+  layers.push({
+    kind: "ring",
+    cx,
+    cy,
+    r: size * 0.14,
+    stroke: bone,
+    strokeWidth: 1,
+    opacity: 0.4,
+  });
+
+  return layers;
+}
+
+/** Fallback measured builder — diagonal slash seal (still distinct). */
+function measuredBuilderCrest(spec: EmblemSpec): EmblemLayer[] {
+  const { size, accent, secondary, bone, axes } = spec;
+  const cx = size / 2;
+  const cy = size / 2;
+  const layers = sealChrome(spec, "MEASURED BUILDER");
+  const top = FINGERPRINT_AXES.slice()
+    .sort((a, b) => axes[b] - axes[a])
+    .slice(0, 3);
+
+  layers.push({
+    kind: "path",
+    d: `M${cx - size * 0.28},${cy + size * 0.22} L${cx + size * 0.28},${cy - size * 0.22}`,
+    fill: "none",
+    stroke: accent,
+    strokeWidth: 10,
+    opacity: 0.9,
+    strokeLinecap: "square",
+  });
+  layers.push({
+    kind: "path",
+    d: `M${cx - size * 0.22},${cy + size * 0.26} L${cx + size * 0.22},${cy - size * 0.18}`,
+    fill: "none",
+    stroke: secondary,
+    strokeWidth: 3,
+    opacity: 0.7,
+  });
+
+  top.forEach((axis, index) => {
+    const y = cy - size * 0.12 + index * size * 0.09;
+    layers.push({
+      kind: "circle",
+      cx: cx - size * 0.18,
+      cy: y,
+      r: 3 + (axes[axis] / 100) * 5,
+      fill: index === 0 ? accent : bone,
+      opacity: 0.85,
+    });
+  });
+
+  return layers;
 }

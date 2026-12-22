@@ -2,6 +2,8 @@
 
 export type EmblemPaths = {
   viewBox: string;
+  /** Circular patch by default; hex for outlier / special awards. */
+  shape?: "circle" | "hex";
   paths: { d: string; fill?: string; stroke?: string; strokeWidth?: number; opacity?: number }[];
   rings?: { cx: number; cy: number; r: number; stroke: string; strokeWidth: number; opacity?: number }[];
 };
@@ -30,10 +32,11 @@ export function achievementEmblem(id: string): EmblemPaths {
     case "outlier-week":
       return {
         viewBox: "0 0 96 96",
-        rings: [{ cx: 48, cy: 48, r: 40, stroke: palette.acid, strokeWidth: 2.5 }],
+        shape: "hex",
         paths: [
-          { d: "M18 70 L36 48 L48 58 L62 30 L78 70 Z", fill: palette.ink, stroke: palette.acid, strokeWidth: 2 },
-          { d: "M62 30 L62 18 L72 28 Z", fill: palette.acid },
+          { d: "M22 68 L38 46 L48 56 L60 28 L76 68 Z", fill: palette.ink, stroke: palette.acid, strokeWidth: 2.2 },
+          { d: "M60 28 L60 16 L72 26 Z", fill: palette.acid },
+          { d: "M30 72 h36", stroke: palette.gold, strokeWidth: 2, fill: "none" },
         ],
       };
     case "time-traveler":

@@ -65,6 +65,36 @@ function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
             />
           );
         }
+        if (layer.kind === "poly") {
+          return (
+            <polygon
+              key={index}
+              points={layer.points}
+              fill={layer.fill ?? "none"}
+              stroke={layer.stroke}
+              strokeWidth={layer.strokeWidth}
+              opacity={layer.opacity ?? 1}
+            />
+          );
+        }
+        if (layer.kind === "text") {
+          return (
+            <text
+              key={index}
+              x={layer.x}
+              y={layer.y}
+              fill={layer.fill}
+              fontSize={layer.fontSize}
+              fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
+              textAnchor={layer.anchor ?? "middle"}
+              opacity={layer.opacity ?? 1}
+              letterSpacing={layer.letterSpacing}
+              style={{ fontWeight: 600 }}
+            >
+              {layer.text}
+            </text>
+          );
+        }
         return (
           <path
             key={index}
@@ -74,6 +104,8 @@ function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
             strokeWidth={layer.strokeWidth}
             opacity={layer.opacity ?? 1}
             fillRule={layer.fillRule}
+            strokeLinecap={layer.strokeLinecap}
+            strokeLinejoin={layer.strokeLinejoin}
           />
         );
       })}
@@ -105,10 +137,26 @@ export function ShareCard({ data, format }: { data: WrapData; format: ShareForma
   })();
 
   const glyphSize = wide ? 200 : story ? 380 : 300;
+  const activeWeeks = data.intelligence.rhythm.weeks.filter((week) => week.count > 0).length;
+  const peak = data.intelligence.rhythm.weeks.reduce((max, week) => Math.max(max, week.count), 0);
   const layers = buildDeveloperEmblem({
     size: glyphSize,
     seed: `${data.profile.login}-${data.year}`,
+    archetypeId: data.archetype.id,
     axes: data.intelligence.fingerprint.axes,
+    personalization: {
+      newRepos: data.shipped.newRepos.length,
+      languages: data.languages.length,
+      activeWeeks,
+      peakIntensity: Math.min(100, peak),
+      externalOrgs: data.narrative.openSource?.ecosystems.length ?? 0,
+      mergedPrs: data.collaboration.pullRequestStatus?.merged ?? 0,
+      languageShares: data.languages.slice(0, 6).map((lang) => ({
+        name: lang.name,
+        share: lang.share,
+        color: lang.color,
+      })),
+    },
     accent: visual.accent,
     secondary: visual.secondary,
     ink: INK,

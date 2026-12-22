@@ -4,6 +4,72 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Phase 1 — Visual craftsmanship, data-as-artwork, heraldic identities (2026-12-22)
+
+### Why
+
+Cycle 4 still read as a well-designed report: heading + big number + rectangular cards, and the developer identity was tangled orbital/spirograph lines. Phase 1 reinvents the visual language so each major chapter has a distinct composition and data itself becomes artwork.
+
+### Architectural decisions
+
+1. **`WrapReportSnapshot` (`lib/wrap/snapshot.ts`)** — immutable provenance object covering UTC window bounds, prior-year mirror dates, authenticated/private flags, verified contribution total (= day-series sum), and PR status consistency checks. Story / Analytics / Poster continue to read `wrapContributionTotal` / `narrative.verifiedTotal`; unit tests assert they never diverge. `publicShareRepos` strips private repo names from share payloads.
+2. **Heraldic crest system (`lib/visual/developerEmblem.ts`)** — deleted orbital lines. Seven fundamentally different crest architectures personalized by live metrics (new repos, languages, active weeks, peak intensity, external orgs, language shares):
+   - `serial-launcher` — isometric modular cube stack
+   - `steady-craft` — watchmaker topographic strata
+   - `burst-sprinter` — kinetic chevron lightning ridges
+   - `open-source-bridge` — interlocking truss / knot
+   - `flagship-focuser` — concentric geological monolith
+   - `wide-palette` — Bauhaus chromatic prism from language shares
+   - `quiet-year` — compass-star ink seal
+3. **Data-as-artwork components**
+   - Opening: Canvas2D kinetic Feltron tapestry (`DataTapestry`) with typography cutting through
+   - Evolution: extruded kinetic type + Nike-style hand-ink circle/arrow (`HandInk`)
+   - Peak week: seismic stacked-bubble terrain (`SeismicBurst`) with driving-repo callouts
+   - Universe: deterministic packed-circle field + tap-to-inspect drawer (`UniverseField`) — no repo grid
+   - OSS: radial ecosystem constellation with PR status chips (`OssConstellation`)
+4. **Collectible achievement patches** — embroidered circular/hexagonal seals with stitch rings (`AchievementMedal`)
+5. **Web Audio sound** — `SOUND OFF / ON` (muted by default); pure synthesis, no audio files (`lib/audio/wrapSound.ts`)
+
+### Live verification (@mutasim-rehman public mode)
+
+- Verified total: **2094** (= daySum = narrative.verifiedTotal)
+- Archetype: **Serial Launcher** isometric crest
+- @torvalds identity: **Steady Craft** topographic medallion (fundamentally different geometry)
+- Production Playwright: 0 console errors, 0 mobile horizontal overflow
+
+### Checks
+
+- `npx eslint app components lib --max-warnings=0`
+- `npx tsc --noEmit`
+- `npm test` — 63 tests
+- `npm run build` + `npm run start`
+
+### Best artifacts (12)
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/p1-01-desktop-opening-tapestry.png` |
+| `/opt/cursor/artifacts/p1-02-desktop-evolution-extruded.png` |
+| `/opt/cursor/artifacts/p1-03-desktop-peak-seismic.png` |
+| `/opt/cursor/artifacts/p1-04-desktop-universe-bubbles.png` |
+| `/opt/cursor/artifacts/p1-05-desktop-oss-constellation.png` |
+| `/opt/cursor/artifacts/p1-06-desktop-identity-serial-launcher.png` |
+| `/opt/cursor/artifacts/p1-07-desktop-achievements-patches.png` |
+| `/opt/cursor/artifacts/p1-08-desktop-torvalds-steady-craft.png` |
+| `/opt/cursor/artifacts/p1-09-mobile-opening-tapestry.png` |
+| `/opt/cursor/artifacts/p1-10-mobile-peak-seismic.png` |
+| `/opt/cursor/artifacts/p1-11-mobile-identity-serial-launcher.png` |
+| `/opt/cursor/artifacts/p1-12-mobile-torvalds-steady-craft.png` |
+
+### Known limitations / next opportunities
+
+- Public mode PR merged/open/closed remain sample-page incomplete (documented on slide)
+- Universe packing favors launched repos for serial launchers — quieter statuses appear when present
+- Share posters still use crest artwork but compositions can go further toward collectible poster art in Phase 2
+- Sound is subtle transition chimes only — room for contribution-rhythm grooves later
+
+---
+
 ## Cycle 4 — product-level redesign (2026-12-22)
 
 ### Why

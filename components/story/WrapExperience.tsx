@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AnalyticsMode } from "@/components/analytics/AnalyticsMode";
+import { createWrapSound, type WrapSoundController } from "@/lib/audio/wrapSound";
 import { formatReset } from "@/lib/format";
 import type { SlideId, WrapData, WrapError } from "@/lib/types";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
+import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { Finale } from "./Finale";
 import { SlideView, slideTheme } from "./slides";
 
@@ -31,7 +33,18 @@ export function WrapExperience({
   const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
   const touchX = useRef<number | null>(null);
+  const soundRef = useRef<WrapSoundController | null>(null);
+
+  useEffect(() => {
+    soundRef.current = createWrapSound();
+    return () => soundRef.current?.dispose();
+  }, []);
+
+  useEffect(() => {
+    soundRef.current?.setEnabled(soundOn);
+  }, [soundOn]);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +83,12 @@ export function WrapExperience({
   const current = slides[index] as SlideId | undefined;
   const atFinale = current === "finale";
   const visual = data ? archetypeVisual(data.archetype.id) : null;
+
+  useEffect(() => {
+    if (!data || mode !== "story") return;
+    const hint = wrapContributionTotal(data) ?? 20;
+    soundRef.current?.chimeForSlide(index, Math.min(120, (hint ?? 20) / 20 + index * 3));
+  }, [index, data, mode]);
 
   const setMode = useCallback(
     (next: "story" | "analytics") => {
@@ -202,6 +221,15 @@ export function WrapExperience({
                   Analytics
                 </button>
               </div>
+              <button
+                type="button"
+                aria-pressed={soundOn}
+                aria-label={soundOn ? "Mute sound" : "Enable sound"}
+                onClick={() => setSoundOn((value) => !value)}
+                className="font-mono text-[11px] uppercase tracking-[0.16em] opacity-70 sm:text-xs"
+              >
+                {soundOn ? "Sound on" : "Sound off"}
+              </button>
               <button
                 type="button"
                 aria-pressed={paused}
