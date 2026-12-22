@@ -132,7 +132,8 @@ function sealChrome(
   const { size, bone, accent } = spec;
   const cx = size / 2;
   const cy = size / 2;
-  const outer = size * 0.48;
+  // Keep the disc well inside the box so stroke + export AA never clip the rim.
+  const outer = size * 0.42;
   const layers: EmblemLayer[] = [
     { kind: "circle", cx, cy, r: outer, fill },
     // Stitched patch rim
@@ -194,16 +195,17 @@ function serialLauncherCrest(spec: EmblemSpec): EmblemLayer[] {
   const cx = size / 2;
   const cy = size / 2;
   const layers = sealChrome(spec, "SERIAL LAUNCHER");
-  const launches = Math.max(3, Math.min(12, personalization?.newRepos ?? 6));
+  const launches = Math.max(3, Math.min(9, personalization?.newRepos ?? 6));
   const langs = Math.max(1, Math.min(6, personalization?.languages ?? 3));
-  const unit = size * 0.055;
+  // Keep the monolith inside the embroidered disc (inner track ~0.36·size).
+  const unit = size * 0.038;
 
   // Isometric cube stack — launch grid facets
   for (let i = 0; i < launches; i += 1) {
     const col = i % 3;
     const row = Math.floor(i / 3);
-    const ox = cx + (col - 1) * unit * 2.2 + row * unit * 0.4;
-    const oy = cy - size * 0.06 + row * unit * 1.6 - col * unit * 0.35;
+    const ox = cx + (col - 1) * unit * 1.85 + row * unit * 0.22;
+    const oy = cy - size * 0.015 + row * unit * 1.35 - col * unit * 0.22;
     const top = isoFace(ox, oy, unit, "top");
     const left = isoFace(ox, oy, unit, "left");
     const right = isoFace(ox, oy, unit, "right");
@@ -222,13 +224,13 @@ function serialLauncherCrest(spec: EmblemSpec): EmblemLayer[] {
     });
   }
 
-  // Impossible edge accent
+  // Impossible edge accent — stays inside the disc
   layers.push({
     kind: "path",
-    d: `M${cx - unit * 3.2},${cy + unit} L${cx},${cy - unit * 2.4} L${cx + unit * 3.2},${cy + unit}`,
+    d: `M${cx - unit * 2.4},${cy + unit * 0.6} L${cx},${cy - unit * 1.8} L${cx + unit * 2.4},${cy + unit * 0.6}`,
     fill: "none",
     stroke: accent,
-    strokeWidth: 2.2,
+    strokeWidth: 2,
     opacity: 0.85,
     strokeLinecap: "square",
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { WrapData } from "@/lib/types";
 import { archetypeVisual, ACID, BONE, COBALT, INK } from "@/lib/visual/archetypeTheme";
@@ -49,36 +49,45 @@ export function DeveloperEmblem({
     });
   }, [data, visual.accent, visual.secondary, size]);
 
+  const pad = Math.max(10, Math.ceil(size * 0.08));
+  const box = size + pad * 2;
   return (
     <motion.svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
+      width={box}
+      height={box}
+      viewBox={`0 0 ${box} ${box}`}
       className={`max-w-full drop-shadow-[0_12px_28px_rgba(0,0,0,0.35)] ${className}`}
+      style={{ overflow: "visible" }}
       role="img"
       aria-label={`${data.archetype.title} collectible crest for ${data.profile.login}`}
       initial={reduceMotion ? false : { scale: 0.92, opacity: 0.65 }}
       animate={reduceMotion ? undefined : { scale: 1, opacity: 1 }}
       transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
     >
-      <EmblemLayers layers={layers} />
+      <g transform={`translate(${pad} ${pad})`}>
+        <EmblemLayers layers={layers} size={size} />
+      </g>
     </motion.svg>
   );
 }
 
-export function EmblemLayers({ layers }: { layers: EmblemLayer[] }) {
+export function EmblemLayers({ layers, size = 320 }: { layers: EmblemLayer[]; size?: number }) {
+  const uid = useId().replace(/:/g, "");
   const textPaths = layers.filter((layer) => layer.kind === "textPath");
+  const clipId = `story-crest-art-clip-${uid}`;
+  const artR = size * 0.36;
   return (
     <>
-      {textPaths.length > 0 ? (
-        <defs>
-          {textPaths.map((layer) =>
-            layer.kind === "textPath" ? (
-              <path key={`def-${layer.id}`} id={layer.id} d={layer.d} fill="none" />
-            ) : null,
-          )}
-        </defs>
-      ) : null}
+      <defs>
+        <clipPath id={clipId}>
+          <circle cx={size / 2} cy={size / 2} r={artR} />
+        </clipPath>
+        {textPaths.map((layer) =>
+          layer.kind === "textPath" ? (
+            <path key={`def-${layer.id}`} id={layer.id} d={layer.d} fill="none" />
+          ) : null,
+        )}
+      </defs>
       {layers.map((layer, index) => {
         if (layer.kind === "circle") {
           return (
@@ -118,6 +127,7 @@ export function EmblemLayers({ layers }: { layers: EmblemLayer[] }) {
               stroke={layer.stroke}
               strokeWidth={layer.strokeWidth}
               opacity={layer.opacity ?? 1}
+              clipPath={`url(#${clipId})`}
             />
           );
         }
@@ -167,6 +177,7 @@ export function EmblemLayers({ layers }: { layers: EmblemLayer[] }) {
             fillRule={layer.fillRule}
             strokeLinecap={layer.strokeLinecap}
             strokeLinejoin={layer.strokeLinejoin}
+            clipPath={`url(#${clipId})`}
           />
         );
       })}

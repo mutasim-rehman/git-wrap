@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { formatNumber, truncateLabel } from "@/lib/format";
 import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
@@ -55,109 +56,127 @@ function emblemLayers(data: WrapData, size: number): EmblemLayer[] {
 }
 
 function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
+  const uid = useId().replace(/:/g, "");
   const textPaths = layers.filter((l) => l.kind === "textPath");
+  // Positive viewBox + translate — avoids html-to-image clipping negative origins.
+  // Layout box includes pad so shell overflow:hidden cannot shave the rim.
+  const pad = Math.max(12, Math.ceil(size * 0.1));
+  const box = size + pad * 2;
+  const clipId = `crest-art-clip-${uid}`;
+  const artR = size * 0.36;
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
-      {textPaths.length ? (
-        <defs>
-          {textPaths.map((layer) =>
-            layer.kind === "textPath" ? (
-              <path key={`def-${layer.id}`} id={layer.id} d={layer.d} fill="none" />
-            ) : null,
-          )}
-        </defs>
-      ) : null}
-      {layers.map((layer, index) => {
-        if (layer.kind === "circle") {
-          return (
-            <circle
-              key={index}
-              cx={layer.cx}
-              cy={layer.cy}
-              r={layer.r}
-              fill={layer.fill ?? "none"}
-              stroke={layer.stroke}
-              strokeWidth={layer.strokeWidth}
-              opacity={layer.opacity ?? 1}
-            />
-          );
-        }
-        if (layer.kind === "ring") {
-          return (
-            <circle
-              key={index}
-              cx={layer.cx}
-              cy={layer.cy}
-              r={layer.r}
-              fill="none"
-              stroke={layer.stroke}
-              strokeWidth={layer.strokeWidth}
-              opacity={layer.opacity ?? 1}
-              strokeDasharray={layer.dash}
-            />
-          );
-        }
-        if (layer.kind === "poly") {
-          return (
-            <polygon
-              key={index}
-              points={layer.points}
-              fill={layer.fill ?? "none"}
-              stroke={layer.stroke}
-              strokeWidth={layer.strokeWidth}
-              opacity={layer.opacity ?? 1}
-            />
-          );
-        }
-        if (layer.kind === "textPath") {
-          return (
-            <text
-              key={index}
-              fill={layer.fill}
-              fontSize={layer.fontSize}
-              fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
-              opacity={layer.opacity ?? 1}
-              letterSpacing={layer.letterSpacing}
-              style={{ fontWeight: 600 }}
-            >
-              <textPath href={`#${layer.id}`} startOffset={layer.startOffset ?? "50%"}>
+    <svg
+      width={box}
+      height={box}
+      viewBox={`0 0 ${box} ${box}`}
+      style={{ display: "block", overflow: "visible", flexShrink: 0 }}
+      aria-hidden
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <circle cx={size / 2} cy={size / 2} r={artR} />
+        </clipPath>
+        {textPaths.map((layer) =>
+          layer.kind === "textPath" ? (
+            <path key={`def-${layer.id}`} id={layer.id} d={layer.d} fill="none" />
+          ) : null,
+        )}
+      </defs>
+      <g transform={`translate(${pad} ${pad})`}>
+        {layers.map((layer, index) => {
+          if (layer.kind === "circle") {
+            return (
+              <circle
+                key={index}
+                cx={layer.cx}
+                cy={layer.cy}
+                r={layer.r}
+                fill={layer.fill ?? "none"}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+              />
+            );
+          }
+          if (layer.kind === "ring") {
+            return (
+              <circle
+                key={index}
+                cx={layer.cx}
+                cy={layer.cy}
+                r={layer.r}
+                fill="none"
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+                strokeDasharray={layer.dash}
+              />
+            );
+          }
+          if (layer.kind === "poly") {
+            return (
+              <polygon
+                key={index}
+                points={layer.points}
+                fill={layer.fill ?? "none"}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                opacity={layer.opacity ?? 1}
+                clipPath={`url(#${clipId})`}
+              />
+            );
+          }
+          if (layer.kind === "textPath") {
+            return (
+              <text
+                key={index}
+                fill={layer.fill}
+                fontSize={layer.fontSize}
+                fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
+                opacity={layer.opacity ?? 1}
+                letterSpacing={layer.letterSpacing}
+                style={{ fontWeight: 600 }}
+              >
+                <textPath href={`#${layer.id}`} startOffset={layer.startOffset ?? "50%"}>
+                  {layer.text}
+                </textPath>
+              </text>
+            );
+          }
+          if (layer.kind === "text") {
+            return (
+              <text
+                key={index}
+                x={layer.x}
+                y={layer.y}
+                fill={layer.fill}
+                fontSize={layer.fontSize}
+                fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
+                textAnchor={layer.anchor ?? "middle"}
+                opacity={layer.opacity ?? 1}
+                letterSpacing={layer.letterSpacing}
+                style={{ fontWeight: 600 }}
+              >
                 {layer.text}
-              </textPath>
-            </text>
-          );
-        }
-        if (layer.kind === "text") {
+              </text>
+            );
+          }
           return (
-            <text
+            <path
               key={index}
-              x={layer.x}
-              y={layer.y}
-              fill={layer.fill}
-              fontSize={layer.fontSize}
-              fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
-              textAnchor={layer.anchor ?? "middle"}
+              d={layer.d}
+              fill={layer.fill ?? "none"}
+              stroke={layer.stroke}
+              strokeWidth={layer.strokeWidth}
               opacity={layer.opacity ?? 1}
-              letterSpacing={layer.letterSpacing}
-              style={{ fontWeight: 600 }}
-            >
-              {layer.text}
-            </text>
+              fillRule={layer.fillRule}
+              strokeLinecap={layer.strokeLinecap}
+              strokeLinejoin={layer.strokeLinejoin}
+              clipPath={`url(#${clipId})`}
+            />
           );
-        }
-        return (
-          <path
-            key={index}
-            d={layer.d}
-            fill={layer.fill ?? "none"}
-            stroke={layer.stroke}
-            strokeWidth={layer.strokeWidth}
-            opacity={layer.opacity ?? 1}
-            fillRule={layer.fillRule}
-            strokeLinecap={layer.strokeLinecap}
-            strokeLinejoin={layer.strokeLinejoin}
-          />
-        );
-      })}
+        })}
+      </g>
     </svg>
   );
 }
@@ -314,8 +333,12 @@ function YearCard({
   const story = format === "story";
   const wide = format === "landscape";
   const pad = wide ? 36 : story ? 52 : 48;
-  const glyph = wide ? 180 : story ? 340 : 260;
-  const layers = emblemLayers(data, glyph);
+  // Crest draw size MUST match layer geometry (mismatch previously clipped right/bottom).
+  // EmblemSvg adds ~10% pad around the disc; keep the layout slot large enough.
+  const crestSize = wide ? 152 : story ? 240 : 196;
+  const crestPad = Math.max(12, Math.ceil(crestSize * 0.1));
+  const crestBox = crestSize + crestPad * 2;
+  const layers = emblemLayers(data, crestSize);
   const lead = data.narrative.posterHighlights[0];
   const langs = data.languages.slice(0, wide ? 3 : story ? 5 : 4);
   const projects = (data.narrative.openSource?.highlightNames ?? []).slice(0, 4);
@@ -329,7 +352,7 @@ function YearCard({
             @{truncateLabel(data.profile.login, 22)}
           </span>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 200px", gap: 28, flex: 1, minHeight: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `1fr ${crestBox}px`, gap: 28, flex: 1, minHeight: 0 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
             <div style={{ fontSize: 22, fontWeight: 800, color: visual.accent }}>{data.archetype.title}</div>
             <div style={{ fontSize: fit(lead?.value ?? String(total ?? ""), 520, 88, 0.65), fontWeight: 800, lineHeight: 0.9, color: ACID }}>
@@ -344,8 +367,18 @@ function YearCard({
               {projects.slice(0, 3).join(" · ")}
             </div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <EmblemSvg layers={layers} size={glyph} />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: crestBox,
+              height: crestBox,
+              flexShrink: 0,
+              overflow: "visible",
+            }}
+          >
+            <EmblemSvg layers={layers} size={crestSize} />
           </div>
         </div>
       </div>
@@ -358,8 +391,10 @@ function YearCard({
         <span style={{ fontSize: story ? 36 : 30, fontWeight: 800 }}>GitWrap</span>
         <span style={{ fontFamily: MONO, fontSize: story ? 24 : 20, color: visual.accent }}>{data.year}</span>
       </div>
-      <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
-        <EmblemSvg layers={layers} size={glyph * (story ? 0.85 : 0.72)} />
+      <div style={{ display: "flex", gap: 20, alignItems: "center", overflow: "visible" }}>
+        <div style={{ width: crestBox, height: crestBox, flexShrink: 0, overflow: "visible" }}>
+          <EmblemSvg layers={layers} size={crestSize} />
+        </div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.65 }}>
             @{truncateLabel(data.profile.login, 26)}
@@ -426,14 +461,16 @@ function IdentityCard({
   const story = format === "story";
   const wide = format === "landscape";
   const pad = wide ? 32 : story ? 56 : 48;
-  const glyph = wide ? 220 : story ? 520 : 420;
+  const glyph = wide ? 188 : story ? 460 : 380;
   const layers = emblemLayers(data, glyph);
   const beats = (data.narrative.chapters.find((c) => c.id === "identity")?.beats ?? data.archetype.signals.map((s) => s.label)).slice(0, 4);
+  const glyphPad = Math.max(12, Math.ceil(glyph * 0.1));
+  const glyphBox = glyph + glyphPad * 2;
 
   if (wide) {
     return (
       <div style={shellStyle(width, height, visual.accent, "#e7dcc8", INK, pad, 8)}>
-        <div style={{ display: "grid", gridTemplateColumns: "240px 1fr", gap: 28, flex: 1, alignItems: "center" }}>
+        <div style={{ display: "grid", gridTemplateColumns: `${glyphBox}px 1fr`, gap: 28, flex: 1, alignItems: "center" }}>
           <EmblemSvg layers={layers} size={glyph} />
           <div>
             <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.6 }}>

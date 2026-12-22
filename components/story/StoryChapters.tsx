@@ -297,7 +297,7 @@ function OpenSourceChapter({ data }: { data: WrapData }) {
         {meta?.headline ?? "Beyond your own repos."}
       </h1>
       <p className="max-w-2xl font-serif text-xl italic leading-8 text-bone/90">{meta?.support}</p>
-      {oss ? <OssConstellation story={oss} className="mt-2" /> : null}
+      {oss ? <OssConstellation story={oss} className="mt-1 min-h-0 flex-1" /> : null}
     </Shell>
   );
 }

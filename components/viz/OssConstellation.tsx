@@ -47,13 +47,15 @@ export function OssConstellation({
   const reduceMotion = useReducedMotion();
   const [selected, setSelected] = useState<string | null>(null);
   const pr = story.pullRequestStatus;
+  // Geometry canvas; generous viewBox padding so bottom satellites/labels never clip.
   const size = 480;
+  const margin = 72;
   const cx = size / 2;
   const cy = size / 2;
 
   const { hubs, satellites } = useMemo(() => {
     const ecosystems = story.ecosystems.slice(0, 6);
-    const hubR = 128;
+    const hubR = 118;
     const hubNodes: Hub[] = ecosystems.map((eco, index) => {
       const angle = -Math.PI / 2 + (index * Math.PI * 2) / Math.max(ecosystems.length, 1);
       return {
@@ -83,7 +85,8 @@ export function OssConstellation({
           nudge += 1;
         }
         usedAngles.add(key);
-        const r = 188 + (satIndex % 2) * 18;
+        // Tighter outer orbit so dots + labels stay inside padded viewBox.
+        const r = 152 + (satIndex % 2) * 12;
         sats.push({
           id: `${hub.id}-${name}`,
           label: shortLabel(name),
@@ -106,8 +109,8 @@ export function OssConstellation({
         id: `extra-${name}`,
         label: short,
         hubId: hub?.id ?? "other",
-        x: cx + Math.cos(angle) * 200,
-        y: cy + Math.sin(angle) * 200,
+        x: cx + Math.cos(angle) * 160,
+        y: cy + Math.sin(angle) * 160,
       });
       placed.add(short.toLowerCase());
     });
@@ -144,15 +147,15 @@ export function OssConstellation({
 
       <div className="grid w-full max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <svg
-          viewBox={`0 0 ${size} ${size}`}
-          className="mx-auto h-auto w-full max-w-lg overflow-visible"
+          viewBox={`${-margin} ${-margin} ${size + margin * 2} ${size + margin * 2}`}
+          className="mx-auto h-auto max-h-[min(56vh,460px)] w-full max-w-md overflow-visible"
           role="img"
           aria-label="Open-source ecosystem starburst"
         >
           <circle
             cx={cx}
             cy={cy}
-            r={210}
+            r={176}
             fill="none"
             stroke="rgba(214,255,63,0.15)"
             strokeWidth="1"
@@ -160,7 +163,7 @@ export function OssConstellation({
           <circle
             cx={cx}
             cy={cy}
-            r={150}
+            r={128}
             fill="none"
             stroke="rgba(243,238,228,0.1)"
             strokeWidth="1"
@@ -228,22 +231,26 @@ export function OssConstellation({
             );
           })}
 
-          {satellites.map((sat) => (
-            <g key={sat.id}>
-              <circle cx={sat.x} cy={sat.y} r={7} fill="#2457ff" stroke="#f3eee4" strokeWidth="1" />
-              <text
-                x={sat.x}
-                y={sat.y + 16}
-                textAnchor="middle"
-                fill="#f3eee4"
-                fontSize="8"
-                fontFamily="var(--font-syne), sans-serif"
-                fontWeight={600}
-              >
-                {sat.label}
-              </text>
-            </g>
-          ))}
+          {satellites.map((sat) => {
+            // Keep labels inside the frame: below dots on the upper half, above on the lower.
+            const labelBelow = sat.y <= cy + 24;
+            return (
+              <g key={sat.id}>
+                <circle cx={sat.x} cy={sat.y} r={7} fill="#2457ff" stroke="#f3eee4" strokeWidth="1" />
+                <text
+                  x={sat.x}
+                  y={labelBelow ? sat.y + 16 : sat.y - 12}
+                  textAnchor="middle"
+                  fill="#f3eee4"
+                  fontSize="8"
+                  fontFamily="var(--font-syne), sans-serif"
+                  fontWeight={600}
+                >
+                  {sat.label}
+                </text>
+              </g>
+            );
+          })}
 
           <circle cx={cx} cy={cy} r={32} fill="#d6ff3f" />
           <text

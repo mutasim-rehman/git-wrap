@@ -4,6 +4,52 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Phase 4 — Final visual polish pass (2026-12-22)
+
+### Why
+
+Visual inspection of Phase 2/3 PNGs caught three exact bugs: Year-in-Review crest clipped on right/bottom in Share Studio & exports; Project Universe labels overflowing tiny bubbles; OSS starburst bottom satellites kissing the SVG frame.
+
+### Fixes
+
+1. **Year in Review crest unclipped** (`ShareCards` `EmblemSvg`, `DeveloperEmblem`, `developerEmblem.sealChrome`)
+   - Positive `viewBox` + `translate(pad)` (no negative origins — safer under html-to-image)
+   - Layout box includes ~10% pad so shell `overflow:hidden` cannot shave the rim
+   - Outer disc radius `0.42·size`; art clip `0.36·size`; Serial Launcher cubes shrunk to stay inside the patch
+   - Square / Story / Landscape crest slots sized to the padded box
+
+2. **Universe tiny-bubble labels** (`UniverseField`)
+   - Suppress inside-bubble text when `r < 34` (Feltron dots; tap reveals details)
+   - Larger bubbles keep ≥8px inner horizontal pad (`radius*2 − 16`) with Syne glyph estimate `0.78`
+   - Live measure @mutasim-rehman: **0 overflows**, min pad **12.2px**, **0** labels on `r < 34`
+
+3. **OSS starburst frame margin** (`OssConstellation`)
+   - ViewBox margin **72**; outer satellite orbits tightened to **152–164**
+   - Bottom-half satellite labels flip above the dot; decorative rings pulled in
+   - Live measure: **outside = []**, **136px** room below lowest element
+
+### Checks
+
+- `eslint`, `tsc --noEmit`, `npm test` — **77** tests, `npm run build` + `GITWRAP_ALLOW_FIXTURES=1 npm start`
+- Playwright Phase 4 script: 0 console errors, 0 mobile/desktop horizontal overflow
+
+### Artifacts
+
+| File |
+| --- |
+| `/opt/cursor/artifacts/p4-01-desktop-universe-clean.png` |
+| `/opt/cursor/artifacts/p4-02-desktop-oss-starburst-clean.png` |
+| `/opt/cursor/artifacts/p4-03-desktop-share-studio-clean.png` |
+| `/opt/cursor/artifacts/p4-04-export-year-square-clean.png` |
+| `/opt/cursor/artifacts/p4-05-export-year-story-clean.png` |
+| `/opt/cursor/artifacts/p4-06-export-achievement-square-clean.png` |
+
+### Known limitations
+
+- PR #1 left open / unmerged per request
+
+---
+
 ## Phase 3 — Edge-case stress testing, discovery depth, a11y/motion, visual verification (2026-12-22)
 
 ### Why

@@ -113,8 +113,12 @@ export function UniverseField({
           const color = universeStatusColor(status);
           const lit = selected === circle.id;
           const name = String(circle.meta?.name ?? "");
-          const canLabel = circle.r >= 28;
-          const label = canLabel ? truncateLabel(name, circle.r) : "";
+          // Tiny Feltron dots (r < 34) stay unlabeled — full name via tap-to-inspect.
+          const canLabel = circle.r >= 34;
+          const fontSize = canLabel
+            ? Math.min(11, Math.max(8, circle.r * 0.2))
+            : 0;
+          const label = canLabel ? fitBubbleLabel(name, circle.r, fontSize) : "";
           return (
             <g key={circle.id}>
               <motion.circle
@@ -136,10 +140,10 @@ export function UniverseField({
               {label ? (
                 <text
                   x={circle.x}
-                  y={circle.y + 4}
+                  y={circle.y + fontSize * 0.35}
                   textAnchor="middle"
                   fill={lit ? "#f3eee4" : universeLabelFill(status)}
-                  fontSize={Math.min(12, Math.max(8, circle.r * 0.24))}
+                  fontSize={fontSize}
                   fontFamily="var(--font-syne), sans-serif"
                   fontWeight={700}
                   className="pointer-events-none"
@@ -189,8 +193,13 @@ export function UniverseField({
   );
 }
 
-function truncateLabel(name: string, radius: number): string {
-  const maxChars = Math.max(4, Math.floor(radius / 5.2));
+/** Fit label inside the circle with ≥8px horizontal padding on each side. */
+function fitBubbleLabel(name: string, radius: number, fontSize: number): string {
+  const innerWidth = Math.max(0, radius * 2 - 16);
+  // Syne Bold runs wide — overestimate glyph advance so labels never kiss the rim.
+  const glyph = fontSize * 0.78;
+  const maxChars = Math.max(3, Math.floor(innerWidth / glyph));
+  if (maxChars < 3) return "";
   if (name.length <= maxChars) return name;
-  return `${name.slice(0, Math.max(3, maxChars - 1))}…`;
+  return `${name.slice(0, Math.max(2, maxChars - 1))}…`;
 }
