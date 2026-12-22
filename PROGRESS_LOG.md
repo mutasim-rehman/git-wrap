@@ -4,6 +4,33 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Composition redesign V2 (2026-12-22)
+
+### Story chapters (8)
+
+1. Opening → `ActivityFingerprint` topographic contour canvas + editorial vignette
+2. Evolution → monumental acid-field `12×` poster; `174 → 2,094` once; matched window micro-type
+3. Peak → `SeismicRidgeline` Joy-Division stacked elevations from daily contributions
+4. Universe → `UniverseSkyline` isometric buildings (tap detail strip); created vs active preserved
+5. OSS → `OssStarChart` antique gold constellation; submitted-49 public note preserved
+6. Identity → bespoke WebP plates from `public/artwork/archetypes/`
+7. Collectibles → bespoke WebP trading cards from `public/artwork/collectibles/`
+8. Share Studio → exports use topo band + archetype/collectible WebPs (`crossOrigin` preload)
+
+### Analytics
+
+- Language horizontal bars + rounded % + singular/plural repos
+- Omit empty commits/reviews KPI cards; signed-in provenance banner
+- Collaboration ecosystem ranked bars (replaces tiny mobile network)
+- Collapsible **Methodology & statistical weights**; fingerprint scores rounded
+
+### Checks / artifacts
+
+- `eslint`, `tsc --noEmit`, `npm test` (**86**), `npm run build`
+- `/opt/cursor/artifacts/v2-mobile-01` … `v2-mobile-08`, analytics ×2, desktop ×4, exports ×2
+
+---
+
 ## Final Art Direction — Pass 2 (2026-12-22)
 
 ### Share Studio (preview-first)

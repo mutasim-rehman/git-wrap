@@ -8,12 +8,12 @@ import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { buildWrapReportSnapshot, publicShareRepos } from "@/lib/wrap/snapshot";
 import { archetypeVisual, ACID, BONE, INK, VERMILION } from "@/lib/visual/archetypeTheme";
 import { buildDeveloperEmblem, type EmblemLayer } from "@/lib/visual/developerEmblem";
-import { achievementEmblem } from "@/lib/visual/achievementEmblems";
 import {
   SHARE_SIZES,
   type ShareArtifact,
   type ShareFormat,
 } from "@/lib/share/types";
+import { archetypeArtworkSrc, collectibleArtworkSrc } from "@/lib/artwork/maps";
 
 export type { ShareFormat, ShareArtifact };
 export { SHARE_SIZES };
@@ -57,98 +57,63 @@ function GrainOverlay({ color = "rgba(243,238,228,0.12)" }: { color?: string }) 
   );
 }
 
-/** Static flow-field ribbon band for export posters (html-to-image safe). */
-function FlowRibbonBand({
+/** Topographic contour band for Year exports (SVG — html-to-image safe). */
+function TopoBand({
   width,
   height,
   accent,
   seed,
+  weeks,
 }: {
   width: number;
   height: number;
   accent: string;
   seed: string;
+  weeks: number[];
 }) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  const ribbons = Array.from({ length: 7 }, (_, i) => {
-    const y0 = height * (0.12 + ((h + i * 17) % 70) / 100);
-    const amp = height * (0.08 + ((h >> i) % 5) * 0.02);
-    const mid = width * (0.35 + ((h + i * 9) % 40) / 100);
+  const series = weeks.length ? weeks : Array.from({ length: 52 }, (_, i) => ((h >> i) % 7) + 1);
+  const max = Math.max(1, ...series);
+  const lines = Array.from({ length: 18 }, (_, i) => {
+    const y0 = height * ((i + 1) / 20);
+    const pts: string[] = [];
+    const steps = 48;
+    for (let s = 0; s <= steps; s++) {
+      const x = (s / steps) * width;
+      const wi = Math.min(series.length - 1, Math.floor((s / steps) * series.length));
+      const intensity = series[wi]! / max;
+      const wave =
+        Math.sin(s * 0.35 + i * 0.4) * 10 * (0.4 + intensity) +
+        Math.sin(s * 0.12 + i) * 6 * intensity;
+      pts.push(`${x.toFixed(1)},${(y0 + wave - intensity * 14).toFixed(1)}`);
+    }
     return {
-      d: `M -20 ${y0} C ${mid * 0.4} ${y0 - amp}, ${mid} ${y0 + amp}, ${width + 20} ${y0 - amp * 0.4}`,
-      stroke: i % 3 === 0 ? accent : i % 3 === 1 ? BONE : "rgba(243,238,228,0.35)",
-      width: 6 + (i % 4) * 4,
-      opacity: 0.35 + (i % 3) * 0.12,
+      d: `M ${pts.join(" L ")}`,
+      stroke: i % 4 === 0 ? accent : i % 3 === 0 ? "#7b6cff" : "rgba(243,238,228,0.35)",
+      opacity: 0.4 + (i / 18) * 0.45,
     };
   });
   return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      style={{ display: "block" }}
-      aria-hidden
-    >
-      <rect width={width} height={height} fill={INK} />
-      {ribbons.map((r, i) => (
-        <path
-          key={i}
-          d={r.d}
-          fill="none"
-          stroke={r.stroke}
-          strokeWidth={r.width}
-          strokeLinecap="round"
-          opacity={r.opacity}
-        />
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block" }} aria-hidden>
+      <rect width={width} height={height} fill="#0a0c12" />
+      {lines.map((line, i) => (
+        <path key={i} d={line.d} fill="none" stroke={line.stroke} strokeWidth={1.4} opacity={line.opacity} />
       ))}
     </svg>
   );
 }
 
-/** Architectural facade for identity posters. */
-function ArchitectureBand({
-  width,
-  height,
-  accent,
-  secondary,
-}: {
-  width: number;
-  height: number;
-  accent: string;
-  secondary: string;
-}) {
-  const cols = 5;
-  const gap = 10;
-  const colW = (width - gap * (cols + 1)) / cols;
-  return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
-      <rect width={width} height={height} fill="#e7dcc8" />
-      {Array.from({ length: cols }, (_, i) => {
-        const x = gap + i * (colW + gap);
-        const h = height * (0.45 + ((i * 17) % 40) / 100);
-        const y = height - h - 24;
-        return (
-          <g key={i}>
-            <rect x={x} y={y} width={colW} height={h} fill={INK} opacity={0.9} />
-            <rect x={x} y={y} width={colW} height={6} fill={i % 2 ? accent : secondary} />
-            {Array.from({ length: 4 }, (_, r) => (
-              <rect
-                key={r}
-                x={x + colW * 0.18}
-                y={y + 18 + r * (h / 5)}
-                width={colW * 0.64}
-                height={Math.max(4, h / 14)}
-                fill={BONE}
-                opacity={0.2}
-              />
-            ))}
-          </g>
-        );
-      })}
-      <line x1={24} y1={height - 16} x2={width - 24} y2={height - 16} stroke={INK} strokeWidth={1} />
-    </svg>
-  );
+function weekSeries(data: WrapData): number[] {
+  const map = new Map<string, number>();
+  for (const day of data.contributions.days) {
+    const d = new Date(`${day.date}T12:00:00Z`);
+    const monday = new Date(d);
+    monday.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    const key = monday.toISOString().slice(0, 10);
+    map.set(key, (map.get(key) ?? 0) + day.count);
+  }
+  return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
 }
 
 function emblemLayers(data: WrapData, size: number): EmblemLayer[] {
@@ -304,31 +269,6 @@ function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
   );
 }
 
-function AchievementPatchSvg({ id, size }: { id: string; size: number }) {
-  const emblem = achievementEmblem(id);
-  const hex = emblem.shape === "hex";
-  return (
-    <svg width={size} height={size} viewBox={emblem.viewBox} aria-hidden>
-      {hex ? (
-        <polygon points="48,4 86,26 86,70 48,92 10,70 10,26" fill="#0c0b09" stroke="#e8c547" strokeWidth="3" />
-      ) : (
-        <circle cx="48" cy="48" r="46" fill="#0c0b09" />
-      )}
-      <circle cx="48" cy="48" r="40" fill="none" stroke="#f3eee4" strokeWidth="2" strokeDasharray="3 3" opacity="0.7" />
-      {emblem.paths.map((path, index) => (
-        <path
-          key={index}
-          d={path.d}
-          fill={path.fill ?? "none"}
-          stroke={path.stroke}
-          strokeWidth={path.strokeWidth}
-          opacity={path.opacity ?? 1}
-        />
-      ))}
-    </svg>
-  );
-}
-
 function tapestryStrip(data: WrapData, width: number, height: number) {
   const days = data.contributions.days;
   if (!days.length) return null;
@@ -467,6 +407,7 @@ function YearCard({
   const hero = lead?.value ?? (total != null ? formatNumber(total) : data.archetype.title);
   const heroLabel = lead?.label ?? "Year in motion";
   const heroDetail = lead?.detail ?? data.archetype.tagline;
+  const weeks = weekSeries(data);
 
   if (wide) {
     return (
@@ -505,11 +446,12 @@ function YearCard({
             </div>
           </div>
           <div style={{ position: "relative", overflow: "hidden" }}>
-            <FlowRibbonBand
+            <TopoBand
               width={Math.round(width * 0.48)}
               height={height}
               accent={visual.accent}
               seed={`${data.profile.login}-${data.year}-wide`}
+              weeks={weeks}
             />
             <div
               style={{
@@ -532,11 +474,12 @@ function YearCard({
     <div style={{ ...shellStyle(width, height, visual.accent, INK, BONE, 0), gap: 0 }}>
       <GrainOverlay />
       <div style={{ height: ribbonH, overflow: "hidden", flexShrink: 0 }}>
-        <FlowRibbonBand
+        <TopoBand
           width={width}
           height={ribbonH}
           accent={visual.accent}
           seed={`${data.profile.login}-${data.year}`}
+          weeks={weeks}
         />
       </div>
       <div
@@ -647,19 +590,46 @@ function IdentityCard({
   const story = format === "story";
   const wide = format === "landscape";
   const pad = wide ? 36 : story ? 56 : 48;
-  const archH = wide ? height : story ? Math.round(height * 0.42) : Math.round(height * 0.38);
+  const archH = wide ? height : story ? Math.round(height * 0.48) : Math.round(height * 0.42);
   const beats = (
     data.narrative.chapters.find((c) => c.id === "identity")?.beats ??
     data.archetype.signals.map((s) => s.label)
   ).slice(0, 4);
   void total;
+  const artSrc = archetypeArtworkSrc(data.archetype.id);
+  const plate = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={artSrc}
+      alt=""
+      crossOrigin="anonymous"
+      width={wide ? Math.round(width * 0.45) : width}
+      height={archH}
+      style={{
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        display: "block",
+      }}
+    />
+  );
 
   if (wide) {
     return (
       <div style={shellStyle(width, height, visual.accent, "#e7dcc8", INK, 0)}>
         <GrainOverlay color="rgba(12,11,9,0.14)" />
         <div style={{ display: "grid", gridTemplateColumns: "0.95fr 1.05fr", height: "100%" }}>
-          <ArchitectureBand width={Math.round(width * 0.45)} height={height} accent={visual.accent} secondary={visual.secondary} />
+          <div style={{ position: "relative", overflow: "hidden", borderRight: "1px solid rgba(12,11,9,0.2)" }}>
+            {plate}
+            <div
+              style={{
+                position: "absolute",
+                inset: 10,
+                border: "1px solid rgba(201,162,39,0.55)",
+                pointerEvents: "none",
+              }}
+            />
+          </div>
           <div style={{ padding: pad, display: "flex", flexDirection: "column", justifyContent: "space-between", zIndex: 1 }}>
             <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.55 }}>
               Identity artwork
@@ -691,8 +661,16 @@ function IdentityCard({
   return (
     <div style={{ ...shellStyle(width, height, visual.accent, "#e7dcc8", INK, 0), gap: 0 }}>
       <GrainOverlay color="rgba(12,11,9,0.12)" />
-      <div style={{ height: archH, flexShrink: 0, overflow: "hidden" }}>
-        <ArchitectureBand width={width} height={archH} accent={visual.accent} secondary={visual.secondary} />
+      <div style={{ height: archH, flexShrink: 0, overflow: "hidden", position: "relative" }}>
+        {plate}
+        <div
+          style={{
+            position: "absolute",
+            inset: 12,
+            border: "1px solid rgba(201,162,39,0.55)",
+            pointerEvents: "none",
+          }}
+        />
       </div>
       <div
         style={{
@@ -992,7 +970,8 @@ function AchievementCard({
   const story = format === "story";
   const wide = format === "landscape";
   const pad = wide ? 40 : story ? 56 : 48;
-  const size = wide ? 180 : story ? 340 : 260;
+  const artH = wide ? height - pad * 2 : story ? Math.round(height * 0.48) : Math.round(height * 0.42);
+  const artW = wide ? 280 : width - pad * 2;
 
   if (!achievement) {
     return (
@@ -1006,18 +985,30 @@ function AchievementCard({
     );
   }
 
+  const art = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={collectibleArtworkSrc(achievement.id)}
+      alt=""
+      crossOrigin="anonymous"
+      width={artW}
+      height={artH}
+      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+    />
+  );
+
   return (
     <div
       style={{
-        ...shellStyle(width, height, "#e8c547", INK, BONE, pad),
-        alignItems: wide ? "stretch" : "center",
-        textAlign: wide ? "left" : "center",
+        ...shellStyle(width, height, "#c9a227", INK, BONE, pad),
+        alignItems: wide ? "stretch" : "stretch",
+        textAlign: "left",
       }}
     >
       <GrainOverlay />
       {wide ? (
-        <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 28, flex: 1, alignItems: "center", zIndex: 1 }}>
-          <AchievementPatchSvg id={achievement.id} size={size} />
+        <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 28, flex: 1, alignItems: "center", zIndex: 1 }}>
+          <div style={{ height: artH, overflow: "hidden", border: "1px solid rgba(201,162,39,0.55)" }}>{art}</div>
           <div>
             <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.18em", textTransform: "uppercase", color: "#e8c547" }}>
               Collectible card
@@ -1044,16 +1035,16 @@ function AchievementCard({
           >
             Collectible card
           </div>
-          <div style={{ zIndex: 1 }}>
-            <AchievementPatchSvg id={achievement.id} size={size} />
+          <div style={{ height: artH, overflow: "hidden", border: "1px solid rgba(201,162,39,0.55)", zIndex: 1 }}>
+            {art}
           </div>
-          <div style={{ fontSize: story ? 56 : 40, fontWeight: 800, letterSpacing: "-0.04em", zIndex: 1 }}>
+          <div style={{ fontSize: story ? 48 : 36, fontWeight: 800, letterSpacing: "-0.04em", zIndex: 1 }}>
             {achievement.title}
           </div>
-          <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 28 : 20, maxWidth: 820, zIndex: 1 }}>
+          <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 26 : 18, maxWidth: 820, zIndex: 1 }}>
             {achievement.description}
           </div>
-          <div style={{ fontFamily: MONO, fontSize: 15, opacity: 0.65, zIndex: 1 }}>{achievement.evidence}</div>
+          <div style={{ fontFamily: MONO, fontSize: 14, opacity: 0.65, zIndex: 1 }}>{achievement.evidence}</div>
           <div
             style={{
               fontFamily: MONO,

@@ -9,7 +9,7 @@ import { formatNumber, truncateLabel } from "@/lib/format";
 import { universeStatusLabel } from "@/lib/visual/circlePack";
 import { ContributionLandscape } from "@/components/viz/ContributionLandscape";
 import { ProjectTimeline } from "@/components/viz/ProjectTimeline";
-import { CollabNetwork } from "@/components/viz/CollabNetwork";
+import { formatWeight } from "@/lib/artwork/maps";
 
 type Provenance = "OBSERVED" | "DERIVED" | "INTERPRETATION";
 type LifecycleFilter = "all" | "started" | "maintained" | "revisited" | "explored";
@@ -63,19 +63,41 @@ export function AnalyticsMode({
           </span>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Verified contributions"
-            value={total != null ? formatNumber(total) : "—"}
-            kind="OBSERVED"
-          />
-          <StatCard label="Commits" value={fmt(data.contributions.commits)} kind="OBSERVED" />
-          <StatCard
-            label="Pull requests"
-            value={fmt(data.contributions.pullRequests)}
-            kind="OBSERVED"
-          />
-          <StatCard label="Reviews" value={fmt(data.contributions.reviews)} kind="OBSERVED" />
+        {data.contributions.commits == null || data.contributions.reviews == null ? (
+          <p className="border border-bone/20 bg-bone/5 px-3 py-2 font-mono text-[11px] leading-5 text-bone/70">
+            Commit &amp; review breakdowns require signed-in GitHub access.
+          </p>
+        ) : null}
+
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {total != null ? (
+            <StatCard
+              label="Verified contributions"
+              value={formatNumber(total)}
+              kind="OBSERVED"
+            />
+          ) : null}
+          {data.contributions.commits != null ? (
+            <StatCard
+              label="Commits"
+              value={formatNumber(data.contributions.commits)}
+              kind="OBSERVED"
+            />
+          ) : null}
+          {data.contributions.pullRequests != null ? (
+            <StatCard
+              label="Pull requests"
+              value={formatNumber(data.contributions.pullRequests)}
+              kind="OBSERVED"
+            />
+          ) : null}
+          {data.contributions.reviews != null ? (
+            <StatCard
+              label="Reviews"
+              value={formatNumber(data.contributions.reviews)}
+              kind="OBSERVED"
+            />
+          ) : null}
         </section>
 
         <section className="space-y-3">
@@ -102,14 +124,14 @@ export function AnalyticsMode({
                 }
                 kind="DERIVED"
               />
-              <Row label="Rank-biserial" value={change.rankBiserial.toFixed(3)} kind="DERIVED" />
+              <Row label="Rank-biserial" value={change.rankBiserial.toFixed(2)} kind="DERIVED" />
               <Row label="Mann–Whitney p" value={change.mannWhitneyP.toFixed(4)} kind="DERIVED" />
               <Row label="Permutation p" value={change.permutationP.toFixed(4)} kind="DERIVED" />
             </dl>
           ) : null}
           <dl className="grid gap-3 font-mono text-xs sm:grid-cols-2 lg:grid-cols-3">
-            <Row label="Weekly Gini" value={intel.rhythm.gini?.toFixed(3) ?? "—"} kind="DERIVED" />
-            <Row label="Weekly CV" value={intel.rhythm.cv?.toFixed(3) ?? "—"} kind="DERIVED" />
+            <Row label="Weekly Gini" value={intel.rhythm.gini?.toFixed(2) ?? "—"} kind="DERIVED" />
+            <Row label="Weekly CV" value={intel.rhythm.cv?.toFixed(2) ?? "—"} kind="DERIVED" />
             <Row
               label="Top-week share"
               value={
@@ -168,13 +190,9 @@ export function AnalyticsMode({
                 <li key={axis} className="border border-bone/15 p-4">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="font-display text-lg font-bold">{guide.label}</h3>
-                    <span className="font-mono text-acid">{value}</span>
+                    <span className="font-mono text-acid">{Math.round(value)}</span>
                   </div>
                   <p className="mt-2 text-sm leading-6 text-bone/80">{guide.tooltip}</p>
-                  <p className="mt-2 font-mono text-[11px] leading-5 text-bone/55">{guide.formula}</p>
-                  <p className="mt-2 font-mono text-[11px] text-bone/45">
-                    {intel.fingerprint.evidence[axis]}
-                  </p>
                 </li>
               );
             })}
@@ -228,34 +246,41 @@ export function AnalyticsMode({
           </div>
         </section>
 
-        {intel.collaboration.constellation ? (
-          <section className="space-y-3">
-            <SectionTitle>
-              Collaboration network <ProvenanceBadge kind="OBSERVED" />
-            </SectionTitle>
-            <div className="min-h-[320px] overflow-x-hidden border border-bone/15 p-3">
-              <CollabNetwork data={data} />
-            </div>
-          </section>
-        ) : null}
+        <EcosystemBreakdown data={data} />
 
         <section className="space-y-3">
           <SectionTitle>
             Languages <ProvenanceBadge kind="OBSERVED" />
           </SectionTitle>
-          <ul className="space-y-2">
-            {data.languages.map((lang) => (
-              <li key={lang.name} className="flex items-center gap-3">
-                <span
-                  className="h-3 w-3 shrink-0"
-                  style={{ background: lang.color ?? "#9a9286" }}
-                />
-                <span className="min-w-0 flex-1 font-display text-sm">{lang.name}</span>
-                <span className="font-mono text-xs text-bone/60">
-                  {Math.round(lang.share * 100)}% · {lang.repos} repos · weight {lang.weight}
-                </span>
-              </li>
-            ))}
+          <ul className="space-y-3">
+            {data.languages.map((lang) => {
+              const pct = Math.round(lang.share * 100);
+              return (
+                <li key={lang.name} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0"
+                        style={{ background: lang.color ?? "#9a9286" }}
+                      />
+                      <span className="truncate font-display text-sm font-semibold">{lang.name}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-xs text-bone/65">
+                      {pct}% · {lang.repos === 1 ? "1 repo" : `${lang.repos} repos`}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full bg-bone/10">
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${Math.max(2, pct)}%`,
+                        background: lang.color ?? "#d6ff3f",
+                      }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </section>
 
@@ -281,9 +306,113 @@ export function AnalyticsMode({
               <li key={item}>{item}</li>
             ))}
           </ul>
+
+          <details className="border border-bone/15 p-3">
+            <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.14em] text-acid">
+              Methodology &amp; statistical weights
+            </summary>
+            <ul className="mt-3 space-y-3 font-mono text-[11px] leading-5 text-bone/70">
+              {FINGERPRINT_AXES.map((axis) => {
+                const score = intel.fingerprint.axes[axis];
+                const guide = FINGERPRINT_GUIDE[axis];
+                return (
+                  <li key={axis} className="border-t border-bone/10 pt-2">
+                    <p className="flex justify-between gap-2 text-bone">
+                      <span className="capitalize">{axis}</span>
+                      <span className="text-acid">{Math.round(score)}</span>
+                    </p>
+                    <p className="mt-1 text-bone/55">{guide.tooltip}</p>
+                    <p className="mt-1 text-bone/40">{guide.formula}</p>
+                  </li>
+                );
+              })}
+              {data.languages.map((lang) => (
+                <li key={`w-${lang.name}`} className="border-t border-bone/10 pt-2 text-bone/50">
+                  {lang.name} weight {formatWeight(lang.weight)}
+                </li>
+              ))}
+            </ul>
+          </details>
         </section>
       </div>
     </main>
+  );
+}
+
+function EcosystemBreakdown({ data }: { data: WrapData }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const rows = useMemo(() => {
+    const constellation = data.intelligence.collaboration.constellation;
+    if (constellation?.nodes?.length) {
+      return constellation.nodes
+        .filter((n) => n.kind === "repo" || n.kind === "org")
+        .map((n) => ({
+          id: n.id,
+          label: n.label,
+          weight: Math.max(1, n.weight ?? 1),
+          kind: n.kind,
+        }))
+        .sort((a, b) => b.weight - a.weight)
+        .slice(0, 14);
+    }
+    const ecosystems = data.narrative.openSource?.ecosystems ?? [];
+    return ecosystems
+      .flatMap((eco) =>
+        eco.repos.map((repo) => ({
+          id: `${eco.label}:${repo}`,
+          label: repo,
+          weight: 1,
+          kind: "repo" as const,
+        })),
+      )
+      .slice(0, 14);
+  }, [data]);
+
+  if (!rows.length) return null;
+  const max = Math.max(1, ...rows.map((r) => r.weight));
+  const active = rows.find((r) => r.id === selected) ?? null;
+
+  return (
+    <section className="space-y-3">
+      <SectionTitle>
+        Collaboration ecosystem <ProvenanceBadge kind="OBSERVED" />
+      </SectionTitle>
+      <p className="font-serif text-sm italic text-bone/75">
+        Ranked external organizations and repositories from verified public activity.
+      </p>
+      <ul className="space-y-2">
+        {rows.map((row) => {
+          const pct = Math.round((row.weight / max) * 100);
+          return (
+            <li key={row.id}>
+              <button
+                type="button"
+                onClick={() => setSelected(selected === row.id ? null : row.id)}
+                className="w-full space-y-1.5 text-left"
+                aria-pressed={selected === row.id}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate font-display text-sm font-semibold">
+                    {truncateLabel(row.label, 36)}
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-bone/50">
+                    {row.kind}
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-bone/10">
+                  <div className="h-full bg-acid" style={{ width: `${Math.max(4, pct)}%` }} />
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {active ? (
+        <p className="border border-bone/15 px-3 py-2 font-mono text-xs text-bone/70">
+          {active.label} · relative weight {formatWeight(active.weight)}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

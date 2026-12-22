@@ -14,6 +14,7 @@ import { SHARE_ARTIFACT_LABELS } from "@/lib/share/types";
 import { formatNumber } from "@/lib/format";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
 import { buildWrapReportSnapshot } from "@/lib/wrap/snapshot";
+import { archetypeArtworkSrc, collectibleArtworkSrc } from "@/lib/artwork/maps";
 
 const FORMATS: { format: ShareFormat; label: string; ratio: string }[] = [
   { format: "square", label: "Square", ratio: "1:1" },
@@ -41,6 +42,25 @@ export function Finale({
   const visual = archetypeVisual(data.archetype.id);
   const snapshot = buildWrapReportSnapshot(data);
   const total = shareVerifiedTotal(data);
+
+  // Preload editorial WebPs so html-to-image exports are never blank.
+  useEffect(() => {
+    const urls = [
+      archetypeArtworkSrc(data.archetype.id),
+      ...data.achievements.map((a) => collectibleArtworkSrc(a.id)),
+    ];
+    const imgs = urls.map((src) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = src;
+      return img;
+    });
+    return () => {
+      imgs.forEach((img) => {
+        img.src = "";
+      });
+    };
+  }, [data.achievements, data.archetype.id]);
 
   async function download() {
     const node = exportRef.current;
