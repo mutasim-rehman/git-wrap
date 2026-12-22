@@ -13,6 +13,7 @@ export type HeadlineKey =
   | "revivals"
   | "achievements"
   | "identity"
+  | "coding-twin"
   | "opening";
 
 export type ChapterSurface =

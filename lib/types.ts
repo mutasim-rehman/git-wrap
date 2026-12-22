@@ -103,6 +103,7 @@ export type SlideId =
   | "universe"
   | "opensource"
   | "identity"
+  | "coding-twin"
   | "interest"
   | "empty"
   | "finale";

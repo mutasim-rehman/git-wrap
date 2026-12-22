@@ -42,6 +42,7 @@ const STORY_CHAPTERS = new Set<SlideId>([
   "universe",
   "opensource",
   "identity",
+  "coding-twin",
   "achievements",
   "interest",
   "empty",

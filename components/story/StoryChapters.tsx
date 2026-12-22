@@ -12,6 +12,7 @@ import { ActivityFingerprint } from "@/components/viz/ActivityFingerprint";
 import { SeismicRidgeline } from "@/components/viz/SeismicRidgeline";
 import { UniverseSkyline } from "@/components/viz/UniverseSkyline";
 import { OssStarChart } from "@/components/viz/OssStarChart";
+import { CodingTwinCard } from "@/components/viz/CodingTwinCard";
 import { formatMatchedWindowLabel } from "@/lib/intelligence/yoy";
 import { archetypeVisual } from "@/lib/visual/archetypeTheme";
 
@@ -25,6 +26,8 @@ export function chapterSurfaceClass(id: SlideId): string {
       return "bg-ink text-bone";
     case "identity":
       return "bg-paper text-ink";
+    case "coding-twin":
+      return "bg-ink text-bone";
     case "evolution":
       return "bg-acid text-ink";
     case "peak-week":
@@ -58,6 +61,8 @@ export function ChapterSlide({ id, data }: { id: SlideId; data: WrapData }) {
       return <OpenSourceChapter data={data} />;
     case "identity":
       return <IdentityChapter data={data} />;
+    case "coding-twin":
+      return <CodingTwinChapter data={data} />;
     case "achievements":
       return <AchievementsChapter data={data} />;
     case "interest":
@@ -314,6 +319,31 @@ function OpenSourceChapter({ data }: { data: WrapData }) {
           {meta?.support}
         </p>
         {oss ? <OssStarChart story={oss} className="min-h-0 flex-1" /> : null}
+      </div>
+    </Shell>
+  );
+}
+
+function CodingTwinChapter({ data }: { data: WrapData }) {
+  const meta = chapterMeta(data, "coding-twin");
+  return (
+    <Shell compact>
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-acid">
+          Coding Twin
+        </p>
+        <h1 className="max-w-4xl font-display text-[clamp(1.7rem,4.8vw,3.4rem)] font-extrabold leading-[0.94] tracking-[-0.05em]">
+          {meta?.headline ?? "Your Coding Twin."}
+        </h1>
+        <p className="max-w-2xl font-serif text-base italic leading-6 text-bone/80 sm:text-lg">
+          {meta?.support ??
+            "The closest real GitWrap developer — matched on language DNA, rhythm, and builder style."}
+        </p>
+        <CodingTwinCard
+          username={data.profile.login}
+          year={data.year}
+          variant="story"
+        />
       </div>
     </Shell>
   );

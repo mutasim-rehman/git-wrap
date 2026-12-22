@@ -9,6 +9,7 @@ import { formatNumber, truncateLabel } from "@/lib/format";
 import { universeStatusLabel } from "@/lib/visual/circlePack";
 import { ContributionLandscape } from "@/components/viz/ContributionLandscape";
 import { ProjectTimeline } from "@/components/viz/ProjectTimeline";
+import { CodingTwinCard } from "@/components/viz/CodingTwinCard";
 import { formatWeight } from "@/lib/artwork/maps";
 
 type Provenance = "OBSERVED" | "DERIVED" | "INTERPRETATION";
@@ -204,6 +205,21 @@ export function AnalyticsMode({
             <p className="mt-2 font-display text-2xl font-bold">{data.archetype.title}</p>
             <p className="mt-2 font-serif italic text-bone/80">{data.narrative.identityNarrative}</p>
           </div>
+        </section>
+
+        <section className="space-y-3">
+          <SectionTitle>
+            Coding Twin <ProvenanceBadge kind="DERIVED" />
+          </SectionTitle>
+          <p className="max-w-3xl font-serif italic text-bone/80">
+            Closest real GitWrap developer in the shared pool — similarity is computed from your
+            public wrap metrics only. Never fabricated.
+          </p>
+          <CodingTwinCard
+            username={data.profile.login}
+            year={data.year}
+            variant="analytics"
+          />
         </section>
 
         <section className="space-y-3">

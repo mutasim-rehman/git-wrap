@@ -4,6 +4,7 @@ import { oauthConfigured, serverGitHubToken } from "@/lib/auth/config";
 import { readSessionValue, SESSION_COOKIE } from "@/lib/auth/session";
 import { SECURITY_HEADERS } from "@/lib/securityHeaders";
 import { wrapFromFixtureUsername } from "@/lib/testing/fixtureApi";
+import { twinProfileFromWrap, tryUpsertTwinProfile } from "@/lib/twin";
 import { isValidUsername, normalizeUsername, parseYear } from "@/lib/validate";
 import { buildWrap, wrapErrorFromUnknown } from "@/lib/wrap/build";
 
@@ -63,6 +64,10 @@ export async function GET(request: NextRequest) {
       oauthToken: session?.token,
       oauthLogin: session?.login,
     });
+
+    // Best-effort twin-pool upsert — never blocks or breaks the wrap response.
+    const twinProfile = twinProfileFromWrap(wrap);
+    if (twinProfile) void tryUpsertTwinProfile(twinProfile);
 
     return Response.json(wrap, {
       headers: responseHeaders({

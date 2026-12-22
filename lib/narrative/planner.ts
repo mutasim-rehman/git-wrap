@@ -288,6 +288,18 @@ export function planNarrative(input: PlanNarrativeInput): NarrativePlan {
     });
   }
 
+  // 06b Coding Twin — real match against other wrapped developers (never fabricated)
+  if (claim("coding-twin")) {
+    chapters.push({
+      id: "coding-twin",
+      headline: "Your Coding Twin.",
+      support: "The closest real GitWrap developer — matched on language DNA, rhythm, and builder style.",
+      surface: "ink",
+      headlineKey: "coding-twin",
+      beats: ["Language DNA", "Monthly rhythm", "Weekly cadence", "Builder style"],
+    });
+  }
+
   // 07 Achievements
   if (input.achievements.length > 0 && claim("achievements")) {
     chapters.push({

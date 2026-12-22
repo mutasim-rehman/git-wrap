@@ -361,6 +361,9 @@ describe("narrative planner", () => {
     expect(plan.claimedHeadlines).toContain("yoy-growth");
     expect(plan.claimedHeadlines).toContain("peak-week");
     expect(plan.claimedHeadlines).toContain("external-oss");
+    expect(plan.claimedHeadlines).toContain("coding-twin");
+    expect(plan.slides).toContain("coding-twin");
+    expect(plan.slides.indexOf("coding-twin")).toBeGreaterThan(plan.slides.indexOf("identity"));
     expect(plan.slides).toContain("finale");
     expect(plan.slides[0]).toBe("opening");
     expect(plan.verifiedTotal).toBe(sumContributionDays(days));
