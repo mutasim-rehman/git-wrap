@@ -1,6 +1,13 @@
-export { parseGoogleServiceAccount, parseServiceAccountJson, normalizePrivateKey, sheetsConfigured } from "./credentials";
+export {
+  parseGoogleServiceAccount,
+  parseServiceAccountJson,
+  normalizePrivateKey,
+  sheetsConfigured,
+  sheetsWebAppConfigured,
+} from "./credentials";
 export { twinProfileFromWrap } from "./profile";
 export {
+  isSheetsConfigured,
   isSheetsReady,
   listTwinProfiles,
   upsertTwinProfile,

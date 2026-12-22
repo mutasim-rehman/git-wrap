@@ -4,6 +4,7 @@ import {
   parseGoogleServiceAccount,
   parseServiceAccountJson,
   sheetsConfigured,
+  sheetsWebAppConfigured,
 } from "./credentials";
 import {
   cosineSimilarity,
@@ -16,7 +17,14 @@ import {
   weekdayShareVector,
 } from "./vectors";
 import { findClosestTwin, scoreDimensions, weightedMatchPercent } from "./similarity";
-import { profileToRow, resetSheetsCaches, rowToProfile, upsertTwinProfile } from "./sheets";
+import {
+  isSheetsConfigured,
+  listTwinProfiles,
+  profileToRow,
+  resetSheetsCaches,
+  rowToProfile,
+  upsertTwinProfile,
+} from "./sheets";
 import { twinProfileFromWrap } from "./profile";
 import type { TwinProfile } from "./types";
 import type { WrapData } from "@/lib/types";
@@ -83,7 +91,32 @@ describe("twin credentials", () => {
   it("returns null / unconfigured when secrets missing", () => {
     expect(parseGoogleServiceAccount({})).toBeNull();
     expect(sheetsConfigured({})).toBe(false);
+    expect(isSheetsConfigured({})).toBe(false);
+    expect(sheetsWebAppConfigured({})).toBe(false);
     expect(normalizePrivateKey("not-a-key")).toBeNull();
+  });
+
+  it("treats Apps Script Web App URL+secret as configured", () => {
+    const env = {
+      GOOGLE_SHEETS_WEB_APP_URL: "https://script.google.com/macros/s/abc/exec",
+      GOOGLE_SHEETS_WEB_APP_SECRET: "super-secret-value",
+    };
+    expect(sheetsWebAppConfigured(env)).toBe(true);
+    expect(sheetsConfigured(env)).toBe(true);
+    expect(isSheetsConfigured(env)).toBe(true);
+  });
+
+  it("requires both Web App URL and secret", () => {
+    expect(
+      sheetsWebAppConfigured({
+        GOOGLE_SHEETS_WEB_APP_URL: "https://script.google.com/macros/s/abc/exec",
+      }),
+    ).toBe(false);
+    expect(
+      sheetsWebAppConfigured({
+        GOOGLE_SHEETS_WEB_APP_SECRET: "only-secret",
+      }),
+    ).toBe(false);
   });
 });
 
@@ -250,6 +283,169 @@ describe("twin sheet rows + upsert dedupe", () => {
     );
     expect(appended).toBe("appended");
     expect(calls.some((c) => c.url.includes(":append"))).toBe(true);
+  });
+});
+
+describe("twin sheets Apps Script Web App transport", () => {
+  const WEB_URL = "https://script.google.com/macros/s/demo-deploy/exec";
+  const WEB_SECRET = "unit-test-web-app-secret-xyz";
+
+  beforeEach(() => {
+    resetSheetsCaches();
+  });
+
+  function webEnv(extra: Record<string, string> = {}) {
+    return {
+      GOOGLE_SHEETS_WEB_APP_URL: WEB_URL,
+      GOOGLE_SHEETS_WEB_APP_SECRET: WEB_SECRET,
+      ...extra,
+    };
+  }
+
+  it("lists profiles via Web App POST and filters to year", async () => {
+    const row2026 = profileToRow(baseProfile({ username: "alice", year: 2026 }));
+    const row2025 = profileToRow(
+      baseProfile({ username: "bob", year: 2025, totalContributions: 50 }),
+    );
+    const calls: { method: string; url: string; headers: Record<string, string>; body?: string }[] =
+      [];
+
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const headers: Record<string, string> = {};
+      const raw = init?.headers;
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        for (const [k, v] of Object.entries(raw as Record<string, string>)) {
+          headers[k] = v;
+        }
+      }
+      calls.push({
+        method: (init?.method ?? "GET").toUpperCase(),
+        url: String(input),
+        headers,
+        body: typeof init?.body === "string" ? init.body : undefined,
+      });
+      return new Response(
+        JSON.stringify({ ok: true, rows: [row2026, row2025] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const profiles = await listTwinProfiles(2026, { env: webEnv(), fetchImpl });
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0]?.username).toBe("alice");
+    expect(profiles[0]?.year).toBe(2026);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("POST");
+    expect(calls[0]?.url).toBe(WEB_URL);
+    expect(calls[0]?.headers["Content-Type"]).toBe("text/plain;charset=utf-8");
+    const payload = JSON.parse(calls[0]!.body!);
+    expect(payload).toEqual({ secret: WEB_SECRET, action: "list", year: 2026 });
+  });
+
+  it("upserts via Web App with profileToRow payload", async () => {
+    const profile = baseProfile({ username: "Casey", totalContributions: 42 });
+    let capturedBody: string | undefined;
+    let capturedHeaders: Record<string, string> = {};
+    let redirect: RequestRedirect | undefined;
+
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      capturedBody = typeof init?.body === "string" ? init.body : undefined;
+      redirect = init?.redirect;
+      const raw = init?.headers;
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        capturedHeaders = { ...(raw as Record<string, string>) };
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const result = await upsertTwinProfile(profile, { env: webEnv(), fetchImpl });
+    expect(result).toBe("updated");
+    expect(redirect).toBe("follow");
+    expect(capturedHeaders["Content-Type"]).toBe("text/plain;charset=utf-8");
+
+    const payload = JSON.parse(capturedBody!);
+    expect(payload.secret).toBe(WEB_SECRET);
+    expect(payload.action).toBe("upsert");
+    expect(payload.row).toEqual(profileToRow({ ...profile, username: "casey" }));
+  });
+
+  it("prefers Web App over Service Account when both are set", async () => {
+    const calls: string[] = [];
+    const fetchImpl: typeof fetch = async (input) => {
+      calls.push(String(input));
+      if (String(input).includes("script.google.com")) {
+        return new Response(JSON.stringify({ ok: true, rows: [] }), { status: 200 });
+      }
+      return new Response("should-not-hit-sa", { status: 500 });
+    };
+
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+
+    await listTwinProfiles(2026, {
+      env: webEnv({
+        GOOGLE_SHEETS_SPREADSHEET_ID: "sheet-abc",
+        GOOGLE_SERVICE_ACCOUNT_EMAIL: "bot@example.iam.gserviceaccount.com",
+        GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: pem,
+      }),
+      fetchImpl,
+    });
+
+    expect(calls.some((u) => u.includes("script.google.com"))).toBe(true);
+    expect(calls.some((u) => u.includes("googleapis.com"))).toBe(false);
+  });
+
+  it("throws clear errors without leaking the Web App secret", async () => {
+    const fetchImpl: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({
+          ok: false,
+          error: `auth failed for secret ${WEB_SECRET}`,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    await expect(
+      listTwinProfiles(2026, { env: webEnv(), fetchImpl }),
+    ).rejects.toThrow(/Sheets Web App list failed/);
+
+    try {
+      await listTwinProfiles(2026, { env: webEnv(), fetchImpl });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      expect(message).not.toContain(WEB_SECRET);
+      expect(message).toContain("[redacted]");
+    }
+
+    const upsertFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ ok: false, error: `bad ${WEB_SECRET}` }), {
+        status: 403,
+      });
+
+    await expect(
+      upsertTwinProfile(baseProfile(), { env: webEnv(), fetchImpl: upsertFetch }),
+    ).rejects.toThrow(/Sheets Web App upsert failed/);
+
+    try {
+      await upsertTwinProfile(baseProfile(), { env: webEnv(), fetchImpl: upsertFetch });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      expect(message).not.toContain(WEB_SECRET);
+    }
+  });
+
+  it("throws on non-OK HTTP from Web App list", async () => {
+    const fetchImpl: typeof fetch = async () =>
+      new Response(JSON.stringify({ ok: false, error: "down" }), { status: 502 });
+
+    await expect(
+      listTwinProfiles(2026, { env: webEnv(), fetchImpl }),
+    ).rejects.toThrow(/Sheets Web App list failed \(502\)/);
   });
 });
 
