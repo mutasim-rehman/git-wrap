@@ -25,6 +25,10 @@ import {
   rowToProfile,
   upsertTwinProfile,
 } from "./sheets";
+import {
+  resolveCodingTwinFromPool,
+  resolveTwinWithFallback,
+} from "./service";
 import { twinProfileFromWrap } from "./profile";
 import type { TwinProfile } from "./types";
 import type { WrapData } from "@/lib/types";
@@ -446,6 +450,307 @@ describe("twin sheets Apps Script Web App transport", () => {
     await expect(
       listTwinProfiles(2026, { env: webEnv(), fetchImpl }),
     ).rejects.toThrow(/Sheets Web App list failed \(502\)/);
+  });
+});
+
+describe("sheet-first Coding Twin fast path", () => {
+  const WEB_URL = "https://script.google.com/macros/s/fast-path/exec";
+  const WEB_SECRET = "fast-path-secret";
+
+  beforeEach(() => {
+    resetSheetsCaches();
+  });
+
+  function webEnv() {
+    return {
+      GOOGLE_SHEETS_WEB_APP_URL: WEB_URL,
+      GOOGLE_SHEETS_WEB_APP_SECRET: WEB_SECRET,
+    };
+  }
+
+  it("returns a match from the pool without upserting", async () => {
+    const self = baseProfile({ username: "mutasim-rehman", year: 2026 });
+    const other = baseProfile({
+      username: "shahrs5",
+      year: 2026,
+      totalContributions: 709,
+      topLanguages: { Python: 0.5, "C++": 0.3, HTML: 0.2 },
+    });
+    const actions: string[] = [];
+
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+      actions.push(String(body.action ?? "unknown"));
+      if (body.action === "list") {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            rows: [profileToRow(self), profileToRow(other)],
+          }),
+          { status: 200 },
+        );
+      }
+      throw new Error(`unexpected action ${body.action}`);
+    };
+
+    const result = await resolveCodingTwinFromPool("Mutasim-Rehman", 2026, {
+      env: webEnv(),
+      fetchImpl,
+    });
+
+    expect(result?.status).toBe("matched");
+    if (result?.status === "matched") {
+      expect(result.twin.username).toBe("shahrs5");
+      expect(result.poolSize).toBe(2);
+    }
+    expect(actions).toEqual(["list"]);
+    expect(actions).not.toContain("upsert");
+  });
+
+  it("returns early_pool when the user is alone in the year pool", async () => {
+    const self = baseProfile({ username: "solo-dev", year: 2026 });
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+      expect(body.action).toBe("list");
+      return new Response(JSON.stringify({ ok: true, rows: [profileToRow(self)] }), {
+        status: 200,
+      });
+    };
+
+    const result = await resolveCodingTwinFromPool("solo-dev", 2026, {
+      env: webEnv(),
+      fetchImpl,
+    });
+    expect(result).toEqual({
+      status: "early_pool",
+      poolSize: 1,
+      methodology: expect.any(String),
+    });
+  });
+
+  it("returns null when the user is not in the pool (caller should buildWrap)", async () => {
+    const other = baseProfile({ username: "someone-else", year: 2026 });
+    const fetchImpl: typeof fetch = async () =>
+      new Response(JSON.stringify({ ok: true, rows: [profileToRow(other)] }), {
+        status: 200,
+      });
+
+    const result = await resolveCodingTwinFromPool("mutasim-rehman", 2026, {
+      env: webEnv(),
+      fetchImpl,
+    });
+    expect(result).toBeNull();
+  });
+
+  it("returns null when Sheets is unconfigured", async () => {
+    expect(await resolveCodingTwinFromPool("anyone", 2026, { env: {} })).toBeNull();
+  });
+
+  it("resolveTwinWithFallback skips loadWrap on pool hit", async () => {
+    const self = baseProfile({ username: "alice", year: 2026 });
+    const other = baseProfile({ username: "bob", year: 2026, totalContributions: 900 });
+    let loadWrapCalls = 0;
+    let upsertCalls = 0;
+
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+      if (body.action === "upsert") {
+        upsertCalls += 1;
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({ ok: true, rows: [profileToRow(self), profileToRow(other)] }),
+        { status: 200 },
+      );
+    };
+
+    const { result, source } = await resolveTwinWithFallback(
+      "alice",
+      2026,
+      async () => {
+        loadWrapCalls += 1;
+        throw new Error("buildWrap must not run on pool hit");
+      },
+      { env: webEnv(), fetchImpl },
+    );
+
+    expect(source).toBe("pool");
+    expect(result.status).toBe("matched");
+    expect(loadWrapCalls).toBe(0);
+    expect(upsertCalls).toBe(0);
+  });
+
+  it("resolveTwinWithFallback calls loadWrap + upsert when user missing from pool", async () => {
+    const other = baseProfile({ username: "bob", year: 2026 });
+    let loadWrapCalls = 0;
+    const actions: string[] = [];
+
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+      actions.push(String(body.action ?? "unknown"));
+      if (body.action === "list") {
+        // First list (pool miss check) has only bob; later list after upsert may include alice.
+        const includeAlice = actions.filter((a) => a === "upsert").length > 0;
+        const rows = [profileToRow(other)];
+        if (includeAlice) {
+          rows.push(profileToRow(baseProfile({ username: "alice", year: 2026 })));
+        }
+        return new Response(JSON.stringify({ ok: true, rows }), { status: 200 });
+      }
+      if (body.action === "upsert") {
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ ok: false }), { status: 500 });
+    };
+
+    const minimalWrap = {
+      year: 2026,
+      generatedAt: "2026-12-22T00:00:00.000Z",
+      dataMode: "public",
+      includesPrivate: false,
+      limitations: [],
+      profile: {
+        login: "alice",
+        name: "Alice",
+        bio: null,
+        avatarUrl: "https://example.com/a.png",
+        htmlUrl: "https://github.com/alice",
+        company: null,
+        location: null,
+        blog: null,
+        createdAt: "2020-01-01T00:00:00Z",
+        followers: 1,
+        following: 1,
+        publicRepos: 1,
+      },
+      tenureLabel: "6 years",
+      contributions: {
+        total: 1000,
+        source: "public-calendar",
+        commits: null,
+        pullRequests: null,
+        issues: null,
+        reviews: null,
+        restricted: null,
+        days: [{ date: "2026-01-01", count: 10, level: 2 }],
+      },
+      rhythm: {
+        longestStreak: 1,
+        currentStreak: 1,
+        activeDays: 1,
+        totalDays: 1,
+        mostProductiveMonth: { month: 1, name: "January", count: 10 },
+        peakWeekday: { weekday: 4, name: "Thursday", count: 10 },
+        weekendContributions: 0,
+        weekdayContributions: 10,
+        busiestDay: { date: "2026-01-01", count: 10 },
+        monthsActive: 1,
+      },
+      languages: [{ name: "TypeScript", color: null, repos: 1, weight: 1, share: 1 }],
+      shipped: {
+        newRepos: [
+          {
+            name: "pub",
+            fullName: "alice/pub",
+            description: null,
+            htmlUrl: "",
+            language: "TypeScript",
+            stars: 0,
+            forks: 0,
+            createdAt: "2026-01-01T00:00:00Z",
+            pushedAt: "2026-01-01T00:00:00Z",
+            fork: false,
+            private: false,
+          },
+        ],
+        topRepos: [],
+        totalStars: 0,
+        originalRepoCount: 1,
+      },
+      collaboration: {
+        pullRequests: 4,
+        mergedPullRequests: null,
+        issues: null,
+        reviews: null,
+        externalPullRequests: null,
+        externalRepos: [],
+        source: "unavailable",
+        pullRequestStatus: {
+          submitted: 4,
+          merged: null,
+          open: null,
+          closed: null,
+          samples: [],
+          source: "unavailable",
+          complete: false,
+        },
+      },
+      archetype: {
+        id: "serial-launcher",
+        title: "Serial Launcher",
+        tagline: "",
+        rationale: "",
+        signals: [],
+      },
+      achievements: [],
+      emptyYear: false,
+      slides: ["opening", "finale"],
+      narrative: {
+        chapters: [],
+        slides: ["opening", "finale"],
+        claimedHeadlines: [],
+        peakWeek: {
+          start: "2026-01-01",
+          end: "2026-01-07",
+          count: 10,
+          multipleOfMedian: null,
+          drivingRepos: [],
+          note: null,
+        },
+        universe: [],
+        openSource: null,
+        interest: null,
+        identityNarrative: "",
+        posterHighlights: [],
+        verifiedTotal: 1000,
+      },
+      intelligence: { projects: { galaxy: [] } },
+    } as unknown as WrapData;
+
+    const { result, source } = await resolveTwinWithFallback(
+      "alice",
+      2026,
+      async () => {
+        loadWrapCalls += 1;
+        return minimalWrap;
+      },
+      { env: webEnv(), fetchImpl },
+    );
+
+    expect(source).toBe("wrap");
+    expect(loadWrapCalls).toBe(1);
+    expect(actions).toContain("list");
+    expect(actions).toContain("upsert");
+    expect(result.status).toBe("matched");
+  });
+
+  it("resolveTwinWithFallback forces wrap path for fixtures", async () => {
+    let loadWrapCalls = 0;
+    const { fixtureNearZeroContributions } = await import("@/lib/testing/edgeFixtures");
+    const { source } = await resolveTwinWithFallback(
+      "fixture-quiet",
+      2026,
+      async () => {
+        loadWrapCalls += 1;
+        return fixtureNearZeroContributions();
+      },
+      {
+        isFixture: true,
+        env: {},
+      },
+    );
+    expect(source).toBe("wrap");
+    expect(loadWrapCalls).toBe(1);
   });
 });
 

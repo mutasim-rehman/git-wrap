@@ -16,7 +16,7 @@ import { TWIN_SHEET_HEADERS, type TwinProfile } from "./types";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const TOKEN_TTL_MS = 50 * 60 * 1000;
-const READ_CACHE_TTL_MS = 45_000;
+const READ_CACHE_TTL_MS = 300_000;
 const WEB_APP_CONTENT_TYPE = "text/plain;charset=utf-8";
 
 type TokenCache = { token: string; expiresAt: number };
