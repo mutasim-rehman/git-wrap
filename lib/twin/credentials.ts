@@ -81,7 +81,30 @@ export function normalizePrivateKey(raw: string): string | null {
   return key;
 }
 
+/** Apps Script Web App transport — preferred when both URL and secret are set. */
+export function sheetsWebAppConfigured(env: EnvLike = process.env): boolean {
+  return Boolean(
+    env.GOOGLE_SHEETS_WEB_APP_URL?.trim() && env.GOOGLE_SHEETS_WEB_APP_SECRET?.trim(),
+  );
+}
+
+export function sheetsWebAppUrl(env: EnvLike = process.env): string | null {
+  return env.GOOGLE_SHEETS_WEB_APP_URL?.trim() || null;
+}
+
+export function sheetsWebAppSecret(env: EnvLike = process.env): string | null {
+  return env.GOOGLE_SHEETS_WEB_APP_SECRET?.trim() || null;
+}
+
+/** True when either the Apps Script Web App or Service Account transport is ready. */
 export function sheetsConfigured(env: EnvLike = process.env): boolean {
+  if (sheetsWebAppConfigured(env)) return true;
+  const spreadsheetId = env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
+  if (!spreadsheetId) return false;
+  return parseGoogleServiceAccount(env) != null;
+}
+
+export function sheetsServiceAccountConfigured(env: EnvLike = process.env): boolean {
   const spreadsheetId = env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim();
   if (!spreadsheetId) return false;
   return parseGoogleServiceAccount(env) != null;

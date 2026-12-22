@@ -1,6 +1,13 @@
-export { parseGoogleServiceAccount, parseServiceAccountJson, normalizePrivateKey, sheetsConfigured } from "./credentials";
+export {
+  parseGoogleServiceAccount,
+  parseServiceAccountJson,
+  normalizePrivateKey,
+  sheetsConfigured,
+  sheetsWebAppConfigured,
+} from "./credentials";
 export { twinProfileFromWrap } from "./profile";
 export {
+  isSheetsConfigured,
   isSheetsReady,
   listTwinProfiles,
   upsertTwinProfile,
@@ -17,7 +24,12 @@ export {
   sharedTraits,
   TWIN_WEIGHTS,
 } from "./similarity";
-export { resolveCodingTwin } from "./service";
+export {
+  resolveCodingTwin,
+  resolveCodingTwinFromPool,
+  resolveTwinWithFallback,
+} from "./service";
+export type { TwinResolveSource } from "./service";
 export {
   cosineSimilarity,
   languageCosine,
