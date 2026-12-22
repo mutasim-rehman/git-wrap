@@ -4,8 +4,8 @@ import { useMemo } from "react";
 import type { ContributionDay } from "@/lib/types";
 
 /**
- * Joy Division / Unknown Pleasures-style seismic ridgeline from daily contributions.
- * Stacked horizontal elevation lines with hidden-line occlusion (foreground masks back).
+ * Joy Division / Unknown Pleasures-style seismic ridgeline.
+ * Sqrt-boosted amplitude so the peak week rises dramatically above the field.
  */
 export function SeismicRidgeline({
   days,
@@ -20,7 +20,7 @@ export function SeismicRidgeline({
   peakCount: number;
   className?: string;
 }) {
-  const { paths, peakBand, width, height } = useMemo(
+  const { paths, peakBand, peakMarker, width, height } = useMemo(
     () => buildRidgelines(days, peakStart, peakEnd),
     [days, peakStart, peakEnd],
   );
@@ -28,15 +28,29 @@ export function SeismicRidgeline({
   const caption = formatRange(peakStart, peakEnd);
 
   return (
-    <div className={`flex w-full max-w-full flex-col gap-3 ${className}`}>
-      <div className="relative w-full overflow-hidden bg-ink" style={{ aspectRatio: "16 / 11" }}>
+    <div className={`flex w-full max-w-full min-h-0 flex-1 flex-col gap-2 ${className}`}>
+      <div className="relative min-h-0 w-full flex-1 overflow-hidden bg-ink" style={{ minHeight: "50vh" }}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-full w-full"
+          className="absolute inset-0 h-full w-full"
+          preserveAspectRatio="xMidYMid meet"
           role="img"
           aria-label={`Contribution ridgeline with peak week totaling ${peakCount}`}
         >
           <rect width={width} height={height} fill="#0c0b09" />
+          {/* Subtle elevation ticks */}
+          <g stroke="#f3eee4" strokeWidth={0.4} opacity={0.12}>
+            {[0.25, 0.5, 0.75].map((t) => (
+              <line
+                key={t}
+                x1={20}
+                y1={height * t}
+                x2={width - 20}
+                y2={height * t}
+                strokeDasharray="3 6"
+              />
+            ))}
+          </g>
           {paths.map((row, index) => {
             const isPeak = index >= peakBand.start && index <= peakBand.end;
             return (
@@ -44,15 +58,30 @@ export function SeismicRidgeline({
                 key={index}
                 d={row.d}
                 fill="#0c0b09"
-                stroke={isPeak ? "#ff4a2a" : "#c62828"}
-                strokeWidth={isPeak ? 2.2 : 1.15}
-                opacity={isPeak ? 1 : 0.72}
+                stroke={isPeak ? "#d6ff3f" : "#ff4a2a"}
+                strokeWidth={isPeak ? 2.6 : 1.2}
+                opacity={isPeak ? 1 : 0.78}
               />
             );
           })}
+          {peakMarker ? (
+            <g>
+              <line
+                x1={peakMarker.x}
+                y1={peakMarker.yTop}
+                x2={peakMarker.x}
+                y2={peakMarker.yBase}
+                stroke="#d6ff3f"
+                strokeWidth={1.2}
+                strokeDasharray="4 3"
+                opacity={0.85}
+              />
+              <circle cx={peakMarker.x} cy={peakMarker.yTop} r={4} fill="#d6ff3f" />
+            </g>
+          ) : null}
         </svg>
       </div>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-3 shrink-0">
         <p className="font-display text-5xl font-extrabold tracking-[-0.05em] text-vermilion sm:text-6xl">
           {peakCount}
         </p>
@@ -66,42 +95,75 @@ export function SeismicRidgeline({
 
 function buildRidgelines(days: ContributionDay[], peakStart: string, peakEnd: string) {
   const width = 720;
-  const height = 480;
+  const height = 680;
   const weeks = chunkWeeks(days);
-  const rowCount = Math.min(52, Math.max(24, weeks.length));
+  // Prefer denser stacking for drama — show ~32 most recent weeks when available
+  const rowCount = Math.min(32, Math.max(22, weeks.length));
   const rows = weeks.slice(-rowCount);
-  const max = Math.max(1, ...rows.flatMap((w) => w.map((d) => d.count)));
-  const padX = 28;
-  const padTop = 36;
-  const padBot = 28;
+  const dayMax = Math.max(1, ...rows.flatMap((w) => w.map((d) => d.count)));
+  const weekTotals = rows.map((w) => w.reduce((s, d) => s + d.count, 0));
+  const weekMax = Math.max(1, ...weekTotals);
+  const padX = 18;
+  const padTop = 80;
+  const padBot = 24;
   const usableH = height - padTop - padBot;
   const rowGap = usableH / Math.max(1, rowCount - 1);
+  // Max ridge height: dominate the canvas so the peak rises unmistakably
+  const maxElev = height * 0.62;
 
-  let peakBand = { start: 0, end: 0 };
+  let peakBand = { start: rowCount - 1, end: rowCount - 1 };
+  let found = false;
   rows.forEach((week, i) => {
     const inPeak = week.some((d) => d.date >= peakStart && d.date <= peakEnd);
     if (inPeak) {
-      if (peakBand.end === 0 && peakBand.start === 0 && i > 0) peakBand = { start: i, end: i };
-      else peakBand = { start: Math.min(peakBand.start, i), end: Math.max(peakBand.end, i) };
+      if (!found) {
+        peakBand = { start: i, end: i };
+        found = true;
+      } else {
+        peakBand = { start: Math.min(peakBand.start, i), end: Math.max(peakBand.end, i) };
+      }
     }
   });
 
-  // Draw back-to-front so later paths occlude earlier ones via fill
+  type PeakMarker = { x: number; yTop: number; yBase: number };
+  const markers: PeakMarker[] = [];
+
   const paths = rows.map((week, i) => {
     const baseline = padTop + i * rowGap;
-    const samples = resampleWeek(week, 64);
+    const samples = resampleWeek(week, 72);
+    const weekNorm = Math.pow(weekTotals[i]! / weekMax, 0.32);
+    const isPeak = i >= peakBand.start && i <= peakBand.end;
+    // Week-total scales the whole ridge; peak week punches dramatically above the field
+    const weekScale = (0.12 + weekNorm * 0.88) * (isPeak ? 1.85 : 0.92);
     let d = `M ${padX} ${baseline}`;
+    let maxLocalElev = 0;
+    let maxLocalX = padX;
     samples.forEach((count, s) => {
       const x = padX + (s / (samples.length - 1)) * (width - padX * 2);
-      // Exaggerate elevation so peak weeks read as monumental ridges.
-      const elev = (count / max) * Math.min(rowGap * 3.2, height * 0.22);
+      const dayNorm = Math.pow(count / dayMax, 0.4);
+      // Blend day shape with week envelope so peak week always towers
+      const elev = (dayNorm * 0.55 + weekNorm * 0.45) * maxElev * weekScale;
+      if (elev > maxLocalElev) {
+        maxLocalElev = elev;
+        maxLocalX = x;
+      }
       d += ` L ${x.toFixed(1)} ${(baseline - elev).toFixed(1)}`;
     });
     d += ` L ${width - padX} ${baseline} Z`;
+
+    if (isPeak && maxLocalElev > 0) {
+      markers.push({
+        x: maxLocalX,
+        yTop: baseline - maxLocalElev - 8,
+        yBase: baseline + 4,
+      });
+    }
     return { d };
   });
 
-  return { paths, peakBand, width, height };
+  const peakMarker: PeakMarker | null = markers[markers.length - 1] ?? null;
+
+  return { paths, peakBand, peakMarker, width, height };
 }
 
 function chunkWeeks(days: ContributionDay[]): ContributionDay[][] {

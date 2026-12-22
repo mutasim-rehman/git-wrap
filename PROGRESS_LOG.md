@@ -4,6 +4,30 @@ Runtime date for live validation: **2026-12-22** (UTC). Branch: `cursor/gitwrap-
 
 ---
 
+## Final visual refinement (2026-12-22)
+
+### Artwork
+
+- Replaced 16 photorealistic WebPs with Swiss modernist risograph plates in `public/artwork/{archetypes,collectibles}/`
+
+### Chapters
+
+1–2 Opening / Evolution — preserved
+3 Peak — week-total–boosted `SeismicRidgeline` (sqrt/power amplitude, acid peak band + marker)
+4 Universe — denser isometric faces, terraces, plaza lines, auto-framed viewBox
+5 OSS — immersive electric cobalt `#2457ff` constellation sibling to Evolution; larger labels
+6 Identity — risograph plates + archetype accent framing (`archetypeTheme`)
+7 Collectibles — Swiss hairline trading-card frames on new plates
+8 Share Studio — exhibition-print Year posters (username, year, total, archetype WebP, strongest stat badge) for 1080² / 1080×1920 / 1200×630
+
+### Checks / artifacts
+
+- `eslint` (clean of new warnings), `tsc --noEmit`, `npm test` (**86**), `npm run build`
+- `/opt/cursor/artifacts/final-refinement/` — 8 mobile + 6 desktop + 3 export PNGs
+- PR #1 kept open / unmerged
+
+---
+
 ## Composition redesign V2 (2026-12-22)
 
 ### Story chapters (8)

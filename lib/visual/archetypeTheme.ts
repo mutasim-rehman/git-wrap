@@ -29,7 +29,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#ff4a2a",
     desktopLayout: "split-left",
     motif: "launch-steps",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "flagship-focuser": {
     id: "flagship-focuser",
@@ -37,7 +37,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#d6ff3f",
     desktopLayout: "split-right",
     motif: "flagship-axis",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "burst-sprinter": {
     id: "burst-sprinter",
@@ -45,31 +45,31 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#d6ff3f",
     desktopLayout: "band-hero",
     motif: "burst-rays",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "open-source-bridge": {
     id: "open-source-bridge",
-    accent: "#d6ff3f",
-    secondary: "#2457ff",
+    accent: "#2457ff",
+    secondary: "#d6ff3f",
     desktopLayout: "split-right",
     motif: "bridge-arcs",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "wide-palette": {
     id: "wide-palette",
-    accent: "#e7dcc8",
-    secondary: "#ff4a2a",
+    accent: "#ff4a2a",
+    secondary: "#2457ff",
     desktopLayout: "poster-stack",
     motif: "palette-stripes",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "steady-craft": {
     id: "steady-craft",
     accent: "#d6ff3f",
-    secondary: "#f3eee4",
+    secondary: "#0c0b09",
     desktopLayout: "split-left",
     motif: "steady-bands",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "quiet-year": {
     id: "quiet-year",
@@ -77,7 +77,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#f3eee4",
     desktopLayout: "poster-stack",
     motif: "quiet-void",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "revisit-builder": {
     id: "revisit-builder",
@@ -85,7 +85,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#2457ff",
     desktopLayout: "split-right",
     motif: "concentric",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "periodic-builder": {
     id: "periodic-builder",
@@ -93,7 +93,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#d6ff3f",
     desktopLayout: "band-hero",
     motif: "steady-bands",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "late-surge": {
     id: "late-surge",
@@ -101,7 +101,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#ff4a2a",
     desktopLayout: "band-hero",
     motif: "burst-rays",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
   "measured-builder": {
     id: "measured-builder",
@@ -109,7 +109,7 @@ const THEMES: Record<string, ArchetypeVisual> = {
     secondary: "#2457ff",
     desktopLayout: "split-left",
     motif: "diagonal-slash",
-    surface: "bg-ink text-bone",
+    surface: "bg-paper text-ink",
   },
 };
 

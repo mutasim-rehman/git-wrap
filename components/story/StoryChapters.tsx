@@ -13,6 +13,7 @@ import { SeismicRidgeline } from "@/components/viz/SeismicRidgeline";
 import { UniverseSkyline } from "@/components/viz/UniverseSkyline";
 import { OssStarChart } from "@/components/viz/OssStarChart";
 import { formatMatchedWindowLabel } from "@/lib/intelligence/yoy";
+import { archetypeVisual } from "@/lib/visual/archetypeTheme";
 
 function chapterMeta(data: WrapData, id: SlideId) {
   return data.narrative.chapters.find((chapter) => chapter.id === id) ?? null;
@@ -31,7 +32,7 @@ export function chapterSurfaceClass(id: SlideId): string {
     case "universe":
       return "bg-ink text-bone";
     case "opensource":
-      return "bg-ink text-bone";
+      return "bg-[#0a1a66] text-bone";
     case "achievements":
       return "bg-ink text-bone";
     case "interest":
@@ -95,7 +96,11 @@ function Shell({
           }}
         />
       ) : null}
-      <div className="relative z-10 flex min-h-0 w-full max-w-full flex-1 flex-col justify-center gap-3 py-1 sm:gap-4 lg:gap-6 lg:py-4">
+      <div
+        className={`relative z-10 flex min-h-0 w-full max-w-full flex-1 flex-col gap-2 py-1 sm:gap-3 lg:gap-4 lg:py-2 ${
+          compact ? "justify-start" : "justify-center"
+        }`}
+      >
         {children}
       </div>
     </div>
@@ -241,7 +246,7 @@ function PeakWeekChapter({ data }: { data: WrapData }) {
 
   return (
     <Shell compact>
-      <div className="flex min-h-0 w-full max-w-full flex-1 flex-col gap-2 lg:gap-3">
+      <div className="flex min-h-0 w-full max-w-full flex-1 flex-col gap-1">
         <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-vermilion">
           Peak week
         </p>
@@ -272,7 +277,7 @@ function UniverseChapter({ data }: { data: WrapData }) {
 
   return (
     <Shell compact>
-      <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-1.5">
         <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-acid">
           Project universe
         </p>
@@ -298,8 +303,8 @@ function OpenSourceChapter({ data }: { data: WrapData }) {
 
   return (
     <Shell compact>
-      <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-[#c9a227]">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-1.5">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-[#2457ff]">
           Open-source footprint
         </p>
         <h1 className="max-w-4xl font-display text-[clamp(1.7rem,4.8vw,3.4rem)] font-extrabold leading-[0.94] tracking-[-0.05em]">
@@ -318,11 +323,12 @@ function IdentityChapter({ data }: { data: WrapData }) {
   const meta = chapterMeta(data, "identity");
   const reduceMotion = useReducedMotion();
   const art = archetypeArtworkSrc(data.archetype.id);
+  const visual = archetypeVisual(data.archetype.id);
 
   return (
     <Shell compact>
-      <div className="flex min-h-0 w-full flex-1 flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-center lg:gap-8">
-        <div className="min-w-0">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-2 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-6">
+        <div className="flex min-w-0 flex-col justify-center">
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] opacity-70 sm:text-[11px]">
             Developer identity
           </p>
@@ -337,6 +343,7 @@ function IdentityChapter({ data }: { data: WrapData }) {
               <li
                 key={beat}
                 className="border border-ink/30 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] sm:text-[11px]"
+                style={{ borderColor: `${visual.accent}66` }}
               >
                 {beat}
               </li>
@@ -344,12 +351,23 @@ function IdentityChapter({ data }: { data: WrapData }) {
           </ul>
         </div>
         <motion.div
-          className="relative mx-auto aspect-[3/4] w-full max-w-[min(100%,420px)] overflow-hidden border border-ink/30 bg-ink lg:max-w-none"
+          className="relative mx-auto aspect-[3/4] w-full max-w-[min(100%,480px)] overflow-hidden bg-ink lg:mx-0 lg:max-w-none lg:h-full lg:min-h-[min(62vh,560px)] lg:aspect-auto"
+          style={{ border: `2px solid ${visual.accent}` }}
           initial={reduceMotion ? false : { opacity: 0.8, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65 }}
         >
-          <div aria-hidden className="pointer-events-none absolute inset-[6px] border border-[#c9a227]/50" />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-[7px] border border-bone/40"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-3 z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-bone/80"
+            style={{ textShadow: "0 1px 2px rgba(0,0,0,0.6)" }}
+          >
+            Plate · {data.archetype.title}
+          </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={art}
@@ -367,16 +385,18 @@ function AchievementsChapter({ data }: { data: WrapData }) {
   const meta = chapterMeta(data, "achievements");
   return (
     <Shell compact>
-      <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-[#c9a227]">
-        Collectibles
-      </p>
-      <h1 className="max-w-4xl font-display text-[clamp(2rem,5.5vw,4rem)] font-extrabold leading-[0.94] tracking-[-0.05em]">
-        {meta?.headline ?? "Collectibles unlocked."}
-      </h1>
-      <p className="max-w-2xl font-serif text-lg italic leading-7 text-bone/90 sm:text-xl sm:leading-8">
-        {meta?.support}
-      </p>
-      <CollectibleCarousel achievements={data.achievements} className="mt-2 flex-1" />
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-1.5">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-acid">
+          Collectibles
+        </p>
+        <h1 className="max-w-4xl font-display text-[clamp(1.8rem,5vw,3.6rem)] font-extrabold leading-[0.94] tracking-[-0.05em]">
+          {meta?.headline ?? "Collectibles unlocked."}
+        </h1>
+        <p className="max-w-2xl font-serif text-base italic leading-6 text-bone/90 sm:text-lg sm:leading-7">
+          {meta?.support}
+        </p>
+        <CollectibleCarousel achievements={data.achievements} className="min-h-0 flex-1" />
+      </div>
     </Shell>
   );
 }

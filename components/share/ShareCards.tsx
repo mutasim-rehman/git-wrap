@@ -6,8 +6,14 @@ import type { WrapData } from "@/lib/types";
 import { languageColor } from "@/lib/wrap/languages";
 import { wrapContributionTotal } from "@/lib/wrap/totals";
 import { buildWrapReportSnapshot, publicShareRepos } from "@/lib/wrap/snapshot";
-import { archetypeVisual, ACID, BONE, INK, VERMILION } from "@/lib/visual/archetypeTheme";
-import { buildDeveloperEmblem, type EmblemLayer } from "@/lib/visual/developerEmblem";
+import {
+  archetypeVisual,
+  ACID,
+  BONE,
+  INK,
+  PAPER,
+  VERMILION,
+} from "@/lib/visual/archetypeTheme";
 import {
   SHARE_SIZES,
   type ShareArtifact,
@@ -116,193 +122,6 @@ function weekSeries(data: WrapData): number[] {
   return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
 }
 
-function emblemLayers(data: WrapData, size: number): EmblemLayer[] {
-  const visual = archetypeVisual(data.archetype.id);
-  const activeWeeks = data.intelligence.rhythm.weeks.filter((w) => w.count > 0).length;
-  const peak = data.intelligence.rhythm.weeks.reduce((max, w) => Math.max(max, w.count), 0);
-  return buildDeveloperEmblem({
-    size,
-    seed: `${data.profile.login}-${data.year}`,
-    archetypeId: data.archetype.id,
-    axes: data.intelligence.fingerprint.axes,
-    personalization: {
-      newRepos: data.shipped.newRepos.length,
-      languages: data.languages.length,
-      activeWeeks,
-      peakIntensity: Math.min(100, peak),
-      externalOrgs: data.narrative.openSource?.ecosystems.length ?? 0,
-      mergedPrs: data.collaboration.pullRequestStatus?.merged ?? 0,
-      languageShares: data.languages.slice(0, 6).map((lang) => ({
-        name: lang.name,
-        share: lang.share,
-        color: lang.color,
-      })),
-    },
-    accent: visual.accent,
-    secondary: visual.secondary,
-    ink: INK,
-    bone: BONE,
-  });
-}
-
-function EmblemSvg({ layers, size }: { layers: EmblemLayer[]; size: number }) {
-  const uid = useId().replace(/:/g, "");
-  const textPaths = layers.filter((l) => l.kind === "textPath");
-  const pad = Math.max(12, Math.ceil(size * 0.1));
-  const box = size + pad * 2;
-  const clipId = `crest-art-clip-${uid}`;
-  const artR = size * 0.36;
-  return (
-    <svg
-      width={box}
-      height={box}
-      viewBox={`0 0 ${box} ${box}`}
-      style={{ display: "block", overflow: "visible", flexShrink: 0 }}
-      aria-hidden
-    >
-      <defs>
-        <clipPath id={clipId}>
-          <circle cx={size / 2} cy={size / 2} r={artR} />
-        </clipPath>
-        {textPaths.map((layer) =>
-          layer.kind === "textPath" ? (
-            <path key={`def-${layer.id}`} id={layer.id} d={layer.d} fill="none" />
-          ) : null,
-        )}
-      </defs>
-      <g transform={`translate(${pad} ${pad})`}>
-        {layers.map((layer, index) => {
-          if (layer.kind === "circle") {
-            return (
-              <circle
-                key={index}
-                cx={layer.cx}
-                cy={layer.cy}
-                r={layer.r}
-                fill={layer.fill ?? "none"}
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-              />
-            );
-          }
-          if (layer.kind === "ring") {
-            return (
-              <circle
-                key={index}
-                cx={layer.cx}
-                cy={layer.cy}
-                r={layer.r}
-                fill="none"
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-                strokeDasharray={layer.dash}
-              />
-            );
-          }
-          if (layer.kind === "poly") {
-            return (
-              <polygon
-                key={index}
-                points={layer.points}
-                fill={layer.fill ?? "none"}
-                stroke={layer.stroke}
-                strokeWidth={layer.strokeWidth}
-                opacity={layer.opacity ?? 1}
-                clipPath={`url(#${clipId})`}
-              />
-            );
-          }
-          if (layer.kind === "textPath") {
-            return (
-              <text
-                key={index}
-                fill={layer.fill}
-                fontSize={layer.fontSize}
-                fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
-                opacity={layer.opacity ?? 1}
-                letterSpacing={layer.letterSpacing}
-                style={{ fontWeight: 600 }}
-              >
-                <textPath href={`#${layer.id}`} startOffset={layer.startOffset ?? "50%"}>
-                  {layer.text}
-                </textPath>
-              </text>
-            );
-          }
-          if (layer.kind === "text") {
-            return (
-              <text
-                key={index}
-                x={layer.x}
-                y={layer.y}
-                fill={layer.fill}
-                fontSize={layer.fontSize}
-                fontFamily={layer.fontFamily ?? "ui-monospace, monospace"}
-                textAnchor={layer.anchor ?? "middle"}
-                opacity={layer.opacity ?? 1}
-                letterSpacing={layer.letterSpacing}
-                style={{ fontWeight: 600 }}
-              >
-                {layer.text}
-              </text>
-            );
-          }
-          return (
-            <path
-              key={index}
-              d={layer.d}
-              fill={layer.fill ?? "none"}
-              stroke={layer.stroke}
-              strokeWidth={layer.strokeWidth}
-              opacity={layer.opacity ?? 1}
-              fillRule={layer.fillRule}
-              strokeLinecap={layer.strokeLinecap}
-              strokeLinejoin={layer.strokeLinejoin}
-              clipPath={`url(#${clipId})`}
-            />
-          );
-        })}
-      </g>
-    </svg>
-  );
-}
-
-function tapestryStrip(data: WrapData, width: number, height: number) {
-  const days = data.contributions.days;
-  if (!days.length) return null;
-  const max = Math.max(1, ...days.map((d) => d.count));
-  const cols = Math.min(days.length, 52);
-  const step = Math.max(1, Math.floor(days.length / cols));
-  const cells = days.filter((_, i) => i % step === 0).slice(0, cols);
-  const cellW = width / cells.length;
-  return (
-    <div style={{ display: "flex", width, height, gap: 2 }}>
-      {cells.map((day) => {
-        const intensity = day.count / max;
-        return (
-          <div
-            key={day.date}
-            style={{
-              width: cellW - 2,
-              height: "100%",
-              background:
-                day.count === 0
-                  ? "rgba(243,238,228,0.12)"
-                  : intensity > 0.6
-                    ? ACID
-                    : intensity > 0.25
-                      ? "rgba(214,255,63,0.55)"
-                      : "rgba(243,238,228,0.35)",
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
 export function ShareCard({
   data,
   format,
@@ -378,6 +197,21 @@ function shellStyle(
   };
 }
 
+function strongestStat(data: WrapData, total: number | null): { label: string; value: string } {
+  const lead = data.narrative.posterHighlights[0];
+  if (lead?.value) {
+    return { label: lead.label, value: lead.value };
+  }
+  const peak = data.narrative.peakWeek;
+  if (peak) {
+    return { label: "Peak-week contributions", value: formatNumber(peak.count) };
+  }
+  if (total != null) {
+    return { label: "Verified contributions", value: formatNumber(total) };
+  }
+  return { label: "Developer identity", value: data.archetype.title };
+}
+
 function YearCard({
   data,
   format,
@@ -395,181 +229,382 @@ function YearCard({
 }) {
   const story = format === "story";
   const wide = format === "landscape";
-  const pad = wide ? 40 : story ? 56 : 52;
-  const crestSize = wide ? 140 : story ? 220 : 180;
-  const crestPad = Math.max(12, Math.ceil(crestSize * 0.1));
-  const crestBox = crestSize + crestPad * 2;
-  const layers = emblemLayers(data, crestSize);
-  const lead = data.narrative.posterHighlights[0];
-  const langs = data.languages.slice(0, wide ? 3 : story ? 5 : 4);
-  const projects = (data.narrative.openSource?.highlightNames ?? []).slice(0, 4);
-  const ribbonH = wide ? Math.round(height * 0.38) : story ? Math.round(height * 0.28) : Math.round(height * 0.26);
-  const hero = lead?.value ?? (total != null ? formatNumber(total) : data.archetype.title);
-  const heroLabel = lead?.label ?? "Year in motion";
-  const heroDetail = lead?.detail ?? data.archetype.tagline;
+  const heroTotal = total != null ? formatNumber(total) : "—";
+  const badge = strongestStat(data, total);
+  const artSrc = archetypeArtworkSrc(data.archetype.id);
   const weeks = weekSeries(data);
+  const accent = visual.accent || ACID;
+
+  const artPlate = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={artSrc}
+      alt=""
+      crossOrigin="anonymous"
+      style={{
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        display: "block",
+      }}
+    />
+  );
 
   if (wide) {
+    // Landscape 1200×630 — horizontal exhibition strip
     return (
-      <div style={shellStyle(width, height, visual.accent, INK, BONE, 0)}>
+      <div
+        style={{
+          position: "relative",
+          width,
+          height,
+          background: INK,
+          color: BONE,
+          overflow: "hidden",
+          fontFamily: DISPLAY,
+          boxSizing: "border-box",
+          border: `2px solid ${accent}`,
+          display: "grid",
+          gridTemplateColumns: "1.05fr 0.95fr",
+        }}
+      >
         <GrainOverlay />
-        <div style={{ display: "grid", gridTemplateColumns: "1.05fr 0.95fr", height: "100%" }}>
-          <div style={{ padding: pad, display: "flex", flexDirection: "column", justifyContent: "space-between", zIndex: 1 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.04em" }}>GITWRAP</span>
-              <span style={{ fontFamily: MONO, fontSize: 14, color: visual.accent, letterSpacing: "0.14em" }}>
-                {data.year}
-              </span>
-            </div>
-            <div>
-              <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.18em", textTransform: "uppercase", opacity: 0.55 }}>
-                {heroLabel}
-              </div>
-              <div
-                style={{
-                  fontSize: fit(hero, 520, 96, 0.62),
-                  fontWeight: 800,
-                  lineHeight: 0.88,
-                  letterSpacing: "-0.05em",
-                  color: ACID,
-                  marginTop: 8,
-                }}
-              >
-                {hero}
-              </div>
-              <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 22, marginTop: 10, opacity: 0.9 }}>
-                {heroDetail}
-              </div>
-            </div>
-            <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.08em", opacity: 0.55, borderTop: "1px solid rgba(243,238,228,0.25)", paddingTop: 12 }}>
-              {editorialFooter(data.profile.login, data.year)}
-            </div>
-          </div>
-          <div style={{ position: "relative", overflow: "hidden" }}>
+        <div
+          style={{
+            position: "relative",
+            padding: "36px 40px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            zIndex: 1,
+            borderRight: `1px solid rgba(243,238,228,0.2)`,
+          }}
+        >
+          <div style={{ position: "absolute", inset: 0, opacity: 0.35, pointerEvents: "none" }}>
             <TopoBand
-              width={Math.round(width * 0.48)}
+              width={Math.round(width * 0.52)}
               height={height}
-              accent={visual.accent}
-              seed={`${data.profile.login}-${data.year}-wide`}
+              accent={accent}
+              seed={`${data.profile.login}-${data.year}-poster-wide`}
               weeks={weeks}
             />
+          </div>
+          <div style={{ position: "relative", zIndex: 1 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.04em" }}>GITWRAP {data.year}</span>
+              <span style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.14em", color: accent }}>
+                @{truncateLabel(data.profile.login, 22)}
+              </span>
+            </div>
+          </div>
+          <div style={{ position: "relative", zIndex: 1 }}>
+            <div style={{ fontFamily: MONO, fontSize: 12, letterSpacing: "0.2em", textTransform: "uppercase", opacity: 0.55 }}>
+              Verified contributions
+            </div>
             <div
               style={{
-                position: "absolute",
-                inset: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                fontSize: fit(heroTotal, 520, 140, 0.52),
+                fontWeight: 800,
+                lineHeight: 0.85,
+                letterSpacing: "-0.06em",
+                color: accent,
+                marginTop: 4,
               }}
             >
-              <EmblemSvg layers={layers} size={crestSize} />
+              {heroTotal}
             </div>
+            <div
+              style={{
+                marginTop: 14,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+                background: accent,
+                color: INK,
+                padding: "10px 14px",
+                fontFamily: MONO,
+                fontSize: 13,
+                fontWeight: 700,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+              }}
+            >
+              <span>{badge.value}</span>
+              <span style={{ opacity: 0.7 }}>·</span>
+              <span style={{ fontWeight: 500 }}>{badge.label}</span>
+            </div>
+          </div>
+          <div
+            style={{
+              position: "relative",
+              zIndex: 1,
+              fontFamily: MONO,
+              fontSize: 13,
+              letterSpacing: "0.08em",
+              borderTop: "1px solid rgba(243,238,228,0.25)",
+              paddingTop: 10,
+              display: "flex",
+              justifyContent: "space-between",
+            }}
+          >
+            <span>{data.archetype.title}</span>
+            <span style={{ opacity: 0.55 }}>EXHIBITION PRINT</span>
+          </div>
+        </div>
+        <div style={{ position: "relative", overflow: "hidden", background: PAPER }}>
+          {artPlate}
+          <div
+            aria-hidden
+            style={{
+              position: "absolute",
+              inset: 12,
+              border: `1px solid ${INK}`,
+              pointerEvents: "none",
+              opacity: 0.55,
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              left: 16,
+              bottom: 16,
+              background: INK,
+              color: BONE,
+              padding: "8px 12px",
+              fontFamily: MONO,
+              fontSize: 12,
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+            }}
+          >
+            {data.archetype.title}
           </div>
         </div>
       </div>
     );
   }
 
+  // Square 1080² and Story 1080×1920 — vertical Swiss posters
+  const pad = story ? 48 : 44;
+
   return (
-    <div style={{ ...shellStyle(width, height, visual.accent, INK, BONE, 0), gap: 0 }}>
+    <div
+      style={{
+        position: "relative",
+        width,
+        height,
+        background: INK,
+        color: BONE,
+        overflow: "hidden",
+        fontFamily: DISPLAY,
+        boxSizing: "border-box",
+        border: `2px solid ${accent}`,
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
       <GrainOverlay />
-      <div style={{ height: ribbonH, overflow: "hidden", flexShrink: 0 }}>
+      {/* Ridgeline texture under header */}
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: Math.round(height * 0.22), opacity: 0.4, pointerEvents: "none" }}>
         <TopoBand
           width={width}
-          height={ribbonH}
-          accent={visual.accent}
-          seed={`${data.profile.login}-${data.year}`}
+          height={Math.round(height * 0.22)}
+          accent={accent}
+          seed={`${data.profile.login}-${data.year}-poster`}
           weeks={weeks}
         />
       </div>
+
       <div
         style={{
-          flex: 1,
-          padding: pad,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          gap: story ? 20 : 14,
+          position: "relative",
           zIndex: 1,
-          minHeight: 0,
+          padding: `${pad}px ${pad}px 12px`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div>
-            <div style={{ fontSize: story ? 40 : 32, fontWeight: 800, letterSpacing: "-0.04em" }}>GITWRAP</div>
-            <div style={{ fontFamily: MONO, fontSize: 14, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.55, marginTop: 6 }}>
-              @{truncateLabel(data.profile.login, 26)}
-            </div>
+        <div>
+          <div style={{ fontSize: story ? 36 : 30, fontWeight: 800, letterSpacing: "-0.04em" }}>
+            GITWRAP
           </div>
-          <div style={{ textAlign: "right" }}>
-            <div style={{ fontFamily: MONO, fontSize: story ? 22 : 18, color: visual.accent }}>{data.year}</div>
-            <div style={{ fontSize: story ? 28 : 22, fontWeight: 800, marginTop: 4 }}>{data.archetype.title}</div>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: 20, alignItems: "center" }}>
-          <div style={{ width: crestBox, height: crestBox, flexShrink: 0 }}>
-            <EmblemSvg layers={layers} size={crestSize} />
-          </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontFamily: MONO, fontSize: 13, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.55 }}>
-              {heroLabel}
-            </div>
-            <div
-              style={{
-                fontSize: fit(hero, width - pad * 2 - crestBox - 24, story ? 110 : 86, 0.58),
-                fontWeight: 800,
-                lineHeight: 0.9,
-                color: visual.accent,
-                letterSpacing: "-0.05em",
-              }}
-            >
-              {hero}
-            </div>
-            <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: story ? 24 : 18, marginTop: 8, lineHeight: 1.3 }}>
-              {heroDetail}
-            </div>
+          <div
+            style={{
+              fontFamily: MONO,
+              fontSize: story ? 16 : 14,
+              letterSpacing: "0.18em",
+              textTransform: "uppercase",
+              color: accent,
+              marginTop: 6,
+            }}
+          >
+            @{truncateLabel(data.profile.login, 28)}
           </div>
         </div>
-
-        {tapestryStrip(data, width - pad * 2, story ? 32 : 24)}
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {langs.map((lang) => (
-            <span
-              key={lang.name}
-              style={{
-                border: `1px solid ${languageColor(lang.name, lang.color)}`,
-                padding: "6px 10px",
-                fontFamily: MONO,
-                fontSize: 13,
-              }}
-            >
-              {lang.name}
-            </span>
-          ))}
-          {projects.slice(0, 2).map((p) => (
-            <span
-              key={p}
-              style={{ border: "1px solid rgba(243,238,228,0.25)", padding: "6px 10px", fontFamily: MONO, fontSize: 13 }}
-            >
-              {truncateLabel(p.includes("/") ? (p.split("/").pop() ?? p) : p, 20)}
-            </span>
-          ))}
-        </div>
-
         <div
           style={{
             fontFamily: MONO,
-            fontSize: 13,
-            opacity: 0.55,
-            borderTop: "1px solid rgba(243,238,228,0.2)",
-            paddingTop: 12,
-            letterSpacing: "0.06em",
+            fontSize: story ? 28 : 22,
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            color: accent,
           }}
         >
-          {editorialFooter(data.profile.login, data.year)}
+          {data.year}
         </div>
+      </div>
+
+      <div style={{ position: "relative", zIndex: 1, padding: `0 ${pad}px`, flexShrink: 0 }}>
+        <div
+          style={{
+            fontFamily: MONO,
+            fontSize: 12,
+            letterSpacing: "0.22em",
+            textTransform: "uppercase",
+            opacity: 0.55,
+          }}
+        >
+          Verified contributions
+        </div>
+        <div
+          style={{
+            fontSize: fit(heroTotal, width - pad * 2, story ? 168 : 148, 0.5),
+            fontWeight: 800,
+            lineHeight: 0.86,
+            letterSpacing: "-0.06em",
+            color: accent,
+            marginTop: 2,
+          }}
+        >
+          {heroTotal}
+        </div>
+      </div>
+
+      {/* Strongest stat editorial band */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          margin: `14px ${pad}px 0`,
+          background: accent,
+          color: INK,
+          padding: story ? "14px 18px" : "12px 16px",
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 12,
+          flexShrink: 0,
+        }}
+      >
+        <span
+          style={{
+            fontSize: story ? 36 : 28,
+            fontWeight: 800,
+            letterSpacing: "-0.04em",
+            lineHeight: 1,
+          }}
+        >
+          {badge.value}
+        </span>
+        <span
+          style={{
+            fontFamily: MONO,
+            fontSize: story ? 13 : 12,
+            fontWeight: 600,
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+            textAlign: "right",
+            maxWidth: "48%",
+          }}
+        >
+          {badge.label}
+        </span>
+      </div>
+
+      {/* Risograph archetype plate — fills remaining canvas */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          margin: `14px ${pad}px 0`,
+          flex: 1,
+          minHeight: 0,
+          overflow: "hidden",
+          background: PAPER,
+          border: `1px solid rgba(243,238,228,0.35)`,
+        }}
+      >
+        {artPlate}
+        <div
+          aria-hidden
+          style={{
+            position: "absolute",
+            inset: 10,
+            border: "1px solid rgba(12,11,9,0.45)",
+            pointerEvents: "none",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            left: 14,
+            bottom: 14,
+            right: 14,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-end",
+          }}
+        >
+          <div
+            style={{
+              background: INK,
+              color: BONE,
+              padding: "8px 12px",
+              fontFamily: DISPLAY,
+              fontSize: story ? 26 : 22,
+              fontWeight: 800,
+              letterSpacing: "-0.03em",
+            }}
+          >
+            {data.archetype.title}
+          </div>
+          <div
+            style={{
+              background: BONE,
+              color: INK,
+              padding: "6px 10px",
+              fontFamily: MONO,
+              fontSize: 11,
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+            }}
+          >
+            Identity
+          </div>
+        </div>
+      </div>
+
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          flexShrink: 0,
+          padding: `14px ${pad}px ${pad}px`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontFamily: MONO,
+          fontSize: 12,
+          letterSpacing: "0.1em",
+          opacity: 0.6,
+          borderTop: "1px solid rgba(243,238,228,0.15)",
+          marginTop: 14,
+        }}
+      >
+        <span>EXHIBITION PRINT</span>
+        <span>{editorialFooter(data.profile.login, data.year)}</span>
       </div>
     </div>
   );
@@ -625,8 +660,9 @@ function IdentityCard({
               style={{
                 position: "absolute",
                 inset: 10,
-                border: "1px solid rgba(201,162,39,0.55)",
+                border: `1px solid ${visual.accent}`,
                 pointerEvents: "none",
+                opacity: 0.7,
               }}
             />
           </div>
@@ -667,8 +703,9 @@ function IdentityCard({
           style={{
             position: "absolute",
             inset: 12,
-            border: "1px solid rgba(201,162,39,0.55)",
+            border: `1px solid ${visual.accent}`,
             pointerEvents: "none",
+            opacity: 0.7,
           }}
         />
       </div>

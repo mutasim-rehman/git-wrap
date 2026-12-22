@@ -111,18 +111,18 @@ export function Finale({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto no-scrollbar sm:gap-4">
+    <div className="flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto no-scrollbar sm:gap-3">
       <div className="shrink-0">
         <p className="font-mono text-[11px] uppercase tracking-[0.28em]" style={{ color: visual.accent }}>
           Share studio
         </p>
-        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.04em] sm:text-4xl">
-          Collectible artwork
+        <h2 className="mt-0.5 font-display text-2xl font-extrabold tracking-[-0.04em] sm:text-3xl">
+          Exhibition prints
         </h2>
       </div>
 
       {/* Preview-first: hero preview on top (mobile) / left (desktop) */}
-      <div className="grid min-h-0 w-full max-w-full flex-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(260px,0.75fr)] lg:items-stretch">
+      <div className="grid min-h-0 w-full max-w-full flex-1 gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(240px,0.65fr)] lg:items-stretch">
         <div className="order-1 flex min-h-0 w-full flex-col">
           <StudioPreview
             data={data}
@@ -300,7 +300,7 @@ function StudioPreview({
   return (
     <div
       ref={areaRef}
-      className="flex min-h-[min(42vh,340px)] w-full max-w-full flex-1 items-center justify-center overflow-x-hidden bg-ink/40 sm:min-h-[360px] lg:min-h-[560px]"
+      className="flex min-h-[min(48vh,380px)] w-full max-w-full flex-1 items-center justify-center overflow-x-hidden bg-[#161412] sm:min-h-[400px] lg:min-h-[580px]"
       aria-label={`${SHARE_ARTIFACT_LABELS[artifact]} preview`}
     >
       <div

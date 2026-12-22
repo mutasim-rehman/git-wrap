@@ -24,27 +24,23 @@ export function CollectibleCard({
 
   return (
     <article
-      className={`group relative aspect-[3/4] w-[min(72vw,280px)] shrink-0 overflow-hidden bg-[#f3eee4] text-ink sm:w-[260px] ${className}`}
+      className={`group relative aspect-[3/4] w-[min(78vw,300px)] shrink-0 overflow-hidden bg-[#f3eee4] text-ink sm:w-[280px] ${className}`}
       style={{
-        boxShadow: "0 16px 36px rgba(0,0,0,0.28)",
-        border: "1px solid rgba(12,11,9,0.35)",
+        border: "1px solid rgba(12,11,9,0.55)",
         transition: reduceMotion ? undefined : "transform 280ms ease",
       }}
     >
-      {/* Ivory / metallic hairline frame */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-[5px] border border-[#c9a227]/70"
-      />
-      <div aria-hidden className="pointer-events-none absolute inset-[8px] border border-ink/15" />
+      {/* Swiss editorial hairline rules */}
+      <div aria-hidden className="pointer-events-none absolute inset-[5px] border border-ink/40" />
+      <div aria-hidden className="pointer-events-none absolute inset-[9px] border border-ink/15" />
 
-      <div className="relative flex h-full flex-col p-3.5">
-        <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.2em] text-ink/55">
-          <span>GitWrap collectible</span>
+      <div className="relative flex h-full flex-col p-3">
+        <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.22em] text-ink/60">
+          <span>GitWrap · 2026</span>
           <span>Ed. {edition}</span>
         </div>
 
-        <div className="relative mt-2 min-h-0 flex-1 overflow-hidden border border-ink/20 bg-ink">
+        <div className="relative mt-2 min-h-0 flex-1 overflow-hidden border border-ink/25 bg-ink">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={art}
@@ -52,19 +48,11 @@ export function CollectibleCard({
             className="h-full w-full object-cover"
             draggable={false}
           />
-          {/* Subtle specular sheen */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            style={{
-              background:
-                "linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.18) 48%, transparent 62%)",
-            }}
-          />
         </div>
 
-        <div className="mt-3 space-y-1">
-          <h3 className="font-display text-xl font-bold leading-tight tracking-[-0.03em]">
+        <div className="mt-2.5 space-y-0.5">
+          <div className="h-px w-full bg-ink/25" aria-hidden />
+          <h3 className="pt-1.5 font-display text-xl font-bold leading-tight tracking-[-0.03em]">
             {title}
           </h3>
           <p className="line-clamp-2 font-serif text-sm italic leading-5 text-ink/75">
@@ -88,7 +76,7 @@ export function CollectibleCarousel({
 }) {
   return (
     <div
-      className={`-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 pt-1 no-scrollbar ${className}`}
+      className={`-mx-1 flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto px-1 pb-2 pt-1 no-scrollbar ${className}`}
       role="list"
       aria-label="Collectible achievement cards"
     >
